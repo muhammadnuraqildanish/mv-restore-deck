@@ -1,0 +1,19 @@
+{
+  "name": "MV Restore Deck · v2.2.0",
+  "short_name": "MV Restore",
+  "description": "Device-aware 2000s-modern Video Restoration, Diffusion Upscaling & Google Colab Public API Studio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#181c20",
+  "theme_color": "#252b33",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+# Python & Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+*.spec
+
+# Notebooks & Local Outputs
+.ipynb_checkpoints/
+colab_api_output/
+restored_out/
+uploads/
+chunks/
+
+# Secrets & Credentials (NEVER commit)
+client_secret*.json
+token.json
+.env
+.env.*
+*.pem
+*.key
+
+# Media & OS Junk
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.vob
+*.iso
+*.flac
+*.wav
+*.zip
+.DS_Store
+Thumbs.db

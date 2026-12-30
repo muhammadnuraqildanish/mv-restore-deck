@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="chassis" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#353d47"/>
+      <stop offset="100%" stop-color="#1d2228"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1514"/>
+      <stop offset="100%" stop-color="#080e0d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#chassis)"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="6"/>
+  <rect x="68" y="108" width="376" height="296" rx="34" fill="url(#glass)" stroke="#070a0b" stroke-width="8"/>
+  <rect x="86" y="126" width="340" height="260" rx="22" fill="none" stroke="#72e0d1" stroke-width="14"/>
+  <line x1="152" y1="126" x2="152" y2="386" stroke="#3b6b66" stroke-width="10"/>
+  <line x1="360" y1="126" x2="360" y2="386" stroke="#3b6b66" stroke-width="10"/>
+  <rect x="108" y="160" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <rect x="108" y="244" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <rect x="108" y="328" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <rect x="380" y="160" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <rect x="380" y="244" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <rect x="380" y="328" width="24" height="24" rx="4" fill="#3b6b66"/>
+  <polygon points="218,196 318,256 218,316" fill="#f3b145"/>
+</svg>

@@ -1,0 +1,36 @@
+name: CI — Validate Pipeline, Notebook & Cross-Platform Executables
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate (${{ matrix.os }} · Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check web_gui/app.js
+          node --check web_gui/sw.js
+      - name: Rebuild notebook & verify zero SyntaxWarnings
+        run: python -W error build_notebook.py
+      - name: Build universal .pyz executable & OS launchers
+        run: python -W error build_executables.py
+      - name: Run full 49-test validation suite
+        run: python -W error validate_pipeline.py

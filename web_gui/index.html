@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="titanium" data-device="desktop" data-input="mouse">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#252b33" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MV Restore Deck · v2.2.0 — Video Restoration &amp; Colab API Studio</title>
+  <meta name="description" content="Device-aware local browser mastering deck for the v2.2.0 Video Restoration, Diffusion Upscaling, Frame Interpolation &amp; Google Colab Public API Pipeline." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- ====================================================================
+       TOP STUDIO VTR DECK HEADER
+       ==================================================================== -->
+  <header class="deck-header">
+    <div class="deck-brand">
+      <button type="button" class="btn btn-sm mobile-nav-toggle" id="btn-mobile-nav" aria-label="Toggle navigation rack">Rack</button>
+      <div class="brand-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2" stroke="#72e0d1" />
+          <line x1="6" y1="4.5" x2="6" y2="19.5" stroke="#50706c" />
+          <line x1="18" y1="4.5" x2="18" y2="19.5" stroke="#50706c" />
+          <polygon points="10,9 15.5,12 10,15" fill="#f3b145" stroke="none" />
+        </svg>
+      </div>
+      <div class="brand-titles">
+        <h1>
+          MV Restore Deck
+          <span class="rev-stamp" id="hdr-version">v2.2.0</span>
+          <span class="rev-stamp device-chip" id="hdr-device-chip">DESKTOP</span>
+        </h1>
+        <span class="brand-sub">Colab Public API · Diffusion Upscaling &amp; Restoration Workstation</span>
+      </div>
+    </div>
+
+    <!-- Recessed VFD Status Glass -->
+    <div class="vfd-strip" aria-label="System telemetry">
+      <div class="vfd-cell">
+        <span class="vfd-label">Colab Auth</span>
+        <span class="vfd-value amber" id="vfd-auth">CHECKING...</span>
+      </div>
+      <div class="vfd-cell vfd-hide-phone">
+        <span class="vfd-label">Colab Tier</span>
+        <span class="vfd-value" id="vfd-tier">--</span>
+      </div>
+      <div class="vfd-cell">
+        <span class="vfd-label">Active GPU</span>
+        <span class="vfd-value" id="vfd-gpu">NONE ATTACHED</span>
+      </div>
+      <div class="vfd-cell vfd-hide-phone">
+        <span class="vfd-label">Deck Jobs</span>
+        <span class="vfd-value" id="vfd-jobs">0 ACTIVE</span>
+      </div>
+    </div>
+
+    <div class="deck-header-actions">
+      <button type="button" class="btn btn-sm hidden" id="btn-install-pwa" title="Install MV Restore Deck as a standalone app">Install App</button>
+      <button type="button" class="btn btn-sm btn-teal" id="btn-hdr-acquire" title="Queue &amp; acquire a GPU via Colab Public API">Acquire GPU</button>
+      <button type="button" class="btn btn-sm btn-danger" id="btn-hdr-stop-all" title="Immediately disconnect all active Colab API runtimes">Stop All GPUs</button>
+      <button type="button" class="btn btn-sm" id="btn-theme-toggle" title="Switch between Studio Titanium and 2000s Silver Deck chassis">Silver Deck</button>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       MAIN SHELL: LEFT RACK RAIL + ACTIVE WORKBENCH STAGE
+       ==================================================================== -->
+  <div class="studio-shell">
+    <nav class="rack-rail" id="rack-rail" aria-label="Studio modules">
+      <div class="rail-group">
+        <div class="rail-group-title">Mastering</div>
+        <button type="button" class="nav-btn active" data-view="restore" id="nav-restore">
+          <span class="led"></span>
+          <span>Restore &amp; Upscale</span>
+          <span class="nav-btn-meta">MAIN</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="jobs" id="nav-jobs">
+          <span class="led" id="led-nav-jobs"></span>
+          <span>Jobs &amp; Checkpoints</span>
+          <span class="nav-btn-meta" id="nav-jobs-count">0</span>
+        </button>
+      </div>
+
+      <div class="rail-group">
+        <div class="rail-group-title">Pre-Restore Tools</div>
+        <button type="button" class="nav-btn" data-view="dvd" id="nav-dvd">
+          <span class="led"></span>
+          <span>DVD Ripper</span>
+          <span class="nav-btn-meta">T0</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="source" id="nav-source">
+          <span class="led"></span>
+          <span>720×480 &amp; Source Fix</span>
+          <span class="nav-btn-meta">T1</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="mv" id="nav-mv">
+          <span class="led"></span>
+          <span>MV Cleanup &amp; QC</span>
+          <span class="nav-btn-meta">T2</span>
+        </button>
+      </div>
+
+      <div class="rail-group">
+        <div class="rail-group-title">Finishing &amp; QC</div>
+        <button type="button" class="nav-btn" data-view="audio" id="nav-audio">
+          <span class="led"></span>
+          <span>Audio Studio</span>
+          <span class="nav-btn-meta">T4</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="compare" id="nav-compare">
+          <span class="led"></span>
+          <span>Before / After</span>
+          <span class="nav-btn-meta">T3</span>
+        </button>
+      </div>
+
+      <div class="rail-group">
+        <div class="rail-group-title">Cloud Engine</div>
+        <button type="button" class="nav-btn" data-view="colab" id="nav-colab">
+          <span class="led" id="led-nav-colab"></span>
+          <span>Colab API &amp; Runtimes</span>
+          <span class="nav-btn-meta">API</span>
+        </button>
+      </div>
+
+      <div class="rail-footer">
+        <strong>Device &amp; Layout</strong>
+        <span class="mono" id="device-readout" style="font-size: 10.5px;">Detecting device...</span>
+        <select class="select" id="layout-mode-select" aria-label="Layout Mode" style="padding: 5px 8px; font-size: 11.5px;">
+          <option value="auto" selected>Layout: Auto (Device-Aware)</option>
+          <option value="desktop">Layout: Desktop Studio</option>
+          <option value="tablet">Layout: Tablet Deck</option>
+          <option value="phone">Layout: Handheld Phone</option>
+        </select>
+        <div class="hidden" id="rail-lan-box">
+          <strong>Wi-Fi / Android LAN</strong>
+          <div class="mono" id="rail-lan-urls" style="font-size: 10.5px; word-break: break-all;"></div>
+        </div>
+        <span id="rail-shortcut-hint">Rip DVD → IVTC → Cleanup → 4K Upscale → Sync FLAC.</span>
+      </div>
+    </nav>
+
+    <main class="studio-stage">
+
+      <!-- ================================================================
+           VIEW 1: RESTORE & UPSCALE (MAIN WORKBENCH)
+           ================================================================ -->
+      <section class="view-panel active" id="view-restore">
+        <div class="view-head">
+          <div>
+            <h2>Restore &amp; Upscale Workbench</h2>
+            <p>Choose a mastering preset or dial in every stage manually. Live resolution canvas, GPU memory tuning, and safety guardrails update in real time on the right monitor.</p>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="btn btn-sm" id="btn-restore-refresh-files">Browse Files</button>
+            <button type="button" class="btn btn-sm" id="btn-restore-goto-colab">Colab Setup</button>
+          </div>
+        </div>
+
+        <div class="restore-grid">
+          <!-- Left Controls Column -->
+          <div class="stack">
+
+            <!-- A. 1-Click Mastering Presets -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> 01 · Mastering Presets</div>
+                <span class="module-badge" id="r-preset-status">Active: dvd_best_quality</span>
+              </div>
+              <div class="module-body">
+                <div class="preset-grid" id="r-preset-grid">
+                  <button type="button" class="preset-pad active" data-preset="dvd_best_quality" id="preset-dvd_best_quality">
+                    <div class="preset-pad-head"><span class="led"></span> DVD Best Quality</div>
+                    <div class="preset-pad-desc">SeedVR2 7B Sharp FP8 · Auto 4K · Native FPS · H.265 10-bit.</div>
+                    <div class="preset-pad-meta">L4 · A100 · H100 · G4</div>
+                  </button>
+                  <button type="button" class="preset-pad" data-preset="a100_g4_max_fidelity" id="preset-a100_g4_max_fidelity">
+                    <div class="preset-pad-head"><span class="led"></span> Max Fidelity 4K</div>
+                    <div class="preset-pad-desc">SeedVR2 7B Sharp FP16 · Auto 4K · GIMM-VFI 2× · 60s chunks.</div>
+                    <div class="preset-pad-meta">G4 · H100 · A100-80G</div>
+                  </button>
+                  <button type="button" class="preset-pad" data-preset="4k_fast_turbo" id="preset-4k_fast_turbo">
+                    <div class="preset-pad-head"><span class="led"></span> 4K Fast Turbo</div>
+                    <div class="preset-pad-desc">FlashVSR+ Turbo 4K · RIFE v4.25 2× · L4-safe streaming.</div>
+                    <div class="preset-pad-meta">L4 · A100 · G4</div>
+                  </button>
+                  <button type="button" class="preset-pad" data-preset="1080p_balanced" id="preset-1080p_balanced">
+                    <div class="preset-pad-head"><span class="led"></span> 1080p Balanced</div>
+                    <div class="preset-pad-desc">FlashVSR+ Base 1080p · GIMM-VFI 2× · Comfortable on L4.</div>
+                    <div class="preset-pad-meta">L4 · A100 · G4</div>
+                  </button>
+                  <button type="button" class="preset-pad" data-preset="custom" id="preset-custom">
+                    <div class="preset-pad-head"><span class="led"></span> Custom Manual</div>
+                    <div class="preset-pad-desc">Full manual control over all upscalers, codecs &amp; grain.</div>
+                    <div class="preset-pad-meta">All 9 SeedVR2 · ProRes</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. Media Input & Storage Bay -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> 02 · Input Media &amp; Storage Bay</div>
+                <span class="module-badge" id="r-storage-badge">Drive REST Mode</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid">
+                  <div class="field">
+                    <label>Storage Mode</label>
+                    <div class="seg-group" id="r-storage-seg">
+                      <button type="button" class="seg-btn active" data-storage="drive" id="r-storage-drive">Google Drive</button>
+                      <button type="button" class="seg-btn" data-storage="local" id="r-storage-local">Local PC</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="r-input-video">Input Video / Queue</label>
+                    <div class="input-row">
+                      <input type="text" class="input mono" id="r-input-video" value="1" placeholder="1, 1,2, batch_all, or file path" />
+                      <button type="button" class="btn btn-sm" id="btn-browse-restore-input">Browse</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chip-row" aria-label="Quick input selectors">
+                  <button type="button" class="chip" data-set-input="1" id="chip-in-1">1 (First File)</button>
+                  <button type="button" class="chip" data-set-input="batch_all" id="chip-in-batch">batch_all (Entire Queue)</button>
+                  <button type="button" class="chip" data-set-input="auto_latest_prepped" id="chip-in-prepped">auto_latest_prepped</button>
+                  <button type="button" class="chip" data-set-input="auto_latest_cleaned" id="chip-in-cleaned">auto_latest_cleaned</button>
+                </div>
+
+                <!-- Drive storage fields -->
+                <div class="field-grid" id="r-drive-fields">
+                  <div class="field">
+                    <label for="r-work-dir">Drive Work Folder</label>
+                    <input type="text" class="input mono" id="r-work-dir" value="MyDrive/upscale" />
+                  </div>
+                  <div class="field">
+                    <label for="r-download-dir">Auto-Download Copy to PC (Optional)</label>
+                    <input type="text" class="input mono" id="r-download-dir" value="" placeholder="Leave blank to keep on Drive only" />
+                  </div>
+                </div>
+
+                <!-- Local storage fields -->
+                <div class="stack hidden" id="r-local-fields">
+                  <div class="field-grid">
+                    <div class="field span-2">
+                      <label for="r-local-dir">Local Output &amp; Checkpoint Folder</label>
+                      <input type="text" class="input mono" id="r-local-dir" value="./colab_api_output" />
+                    </div>
+                  </div>
+                  <div class="drop-zone" id="r-upload-zone">
+                    <div>
+                      <strong>Drag &amp; Drop a local video here</strong>
+                      <div class="field-hint">Or pick a file directly from your computer to stage it for upload to Colab.</div>
+                    </div>
+                    <div>
+                      <input type="file" id="r-upload-file" class="hidden" accept="video/*,.mkv,.avi,.vob,.ts,.m2ts,.mov,.mp4,.webm" />
+                      <button type="button" class="btn btn-sm btn-teal" id="btn-trigger-upload">Stage File from PC</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- C. Stage 2 — Diffusion Upscaler -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> 03 · Stage 2 · Diffusion Upscaler</div>
+                <span class="module-badge" id="r-stage2-badge">FlashVSR+ v1.1</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="r-target-res">Target Resolution</label>
+                    <select class="select" id="r-target-res"></select>
+                  </div>
+                  <div class="field">
+                    <label>Upscaler Engine</label>
+                    <div class="seg-group" id="r-upscaler-seg">
+                      <button type="button" class="seg-btn active" data-upscaler="flashvsr_plus" id="r-eng-flashvsr">FlashVSR+ v1.1</button>
+                      <button type="button" class="seg-btn" data-upscaler="seedvr2" id="r-eng-seedvr2">SeedVR2 7B / 3B</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- FlashVSR+ sub-panel -->
+                <div class="field-grid" id="r-flashvsr-fields">
+                  <div class="field">
+                    <label for="r-vsr-mode">FlashVSR+ Mode</label>
+                    <select class="select" id="r-vsr-mode"></select>
+                    <span class="field-hint"><code>turbo</code> runs 4K safely on L4; <code>base</code>/<code>v1</code> need A100/H100/G4 at 4K.</span>
+                  </div>
+                  <div class="field">
+                    <label for="r-temporal-compression">Temporal Compression</label>
+                    <select class="select" id="r-temporal-compression"></select>
+                    <span class="field-hint"><code>4</code> = fastest &amp; lowest RAM (default); <code>2</code>/<code>1</code> = denser temporal sampling.</span>
+                  </div>
+                </div>
+
+                <!-- SeedVR2 sub-panel -->
+                <div class="field-grid hidden" id="r-seedvr2-fields">
+                  <div class="field">
+                    <label for="r-seedvr2-model">SeedVR2 Model Checkpoint (All 9 Models)</label>
+                    <select class="select" id="r-seedvr2-model"></select>
+                    <span class="field-hint">7B Sharp FP16 shines on A100-80GB/H100/G4; FP8 Mixed Block35 fits L4/A100-40GB.</span>
+                  </div>
+                  <div class="field">
+                    <label for="r-seedvr2-color">Color Correction</label>
+                    <select class="select" id="r-seedvr2-color"></select>
+                    <span class="field-hint"><code>lab</code> matches original MV color grade with minimal hue drift.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- D. Stage 3 & 4 — Interpolation, Codec, Grain & Audio -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> 04 · Stage 3 &amp; 4 · Motion, Grain &amp; Mastering Export</div>
+                <span class="module-badge">10-bit · ProRes · R128</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid">
+                  <div class="field">
+                    <label>Frame Interpolation Multiplier</label>
+                    <div class="seg-group" id="r-interp-multi-seg">
+                      <button type="button" class="seg-btn" data-multi="1" id="r-multi-1">1× Skip</button>
+                      <button type="button" class="seg-btn active" data-multi="2" id="r-multi-2">2× Smooth</button>
+                      <button type="button" class="seg-btn" data-multi="4" id="r-multi-4">4× Ultra</button>
+                    </div>
+                  </div>
+                  <div class="field" id="r-interp-engine-wrap">
+                    <label for="r-interp-engine">Interpolation Engine</label>
+                    <select class="select" id="r-interp-engine"></select>
+                  </div>
+                  <div class="field">
+                    <label for="r-export-format">Master Export Codec</label>
+                    <select class="select" id="r-export-format"></select>
+                  </div>
+                  <div class="field">
+                    <label for="r-film-grain">35mm Film Grain Finish</label>
+                    <select class="select" id="r-film-grain"></select>
+                  </div>
+                  <div class="field">
+                    <label for="r-audio-mode">Audio Track Handling</label>
+                    <select class="select" id="r-audio-mode"></select>
+                  </div>
+                  <div class="field">
+                    <label for="r-normalize-lufs">EBU R128 Loudnorm Target</label>
+                    <select class="select" id="r-normalize-lufs"></select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- E. Colab API GPU Queue, Trim & Hardware Overrides -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-amber"></span> 05 · Colab API GPU Queue &amp; Session Control</div>
+                <span class="module-badge">Auto-Retry · Safe Disconnect</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid">
+                  <div class="field span-2">
+                    <label for="r-gpu-ladder">GPU Priority Ladder (Fallback Order)</label>
+                    <input type="text" class="input mono" id="r-gpu-ladder" value="auto" placeholder="auto, G4,H100,A100,L4 or L4,A100,G4" />
+                    <div class="chip-row">
+                      <button type="button" class="chip" data-ladder="auto">auto (Smart Best)</button>
+                      <button type="button" class="chip" data-ladder="G4,H100,A100,L4">G4→H100→A100→L4</button>
+                      <button type="button" class="chip" data-ladder="L4,A100,G4">Budget L4→A100→G4</button>
+                      <button type="button" class="chip" data-ladder="G4,H100,A100">4K Heavy Only</button>
+                      <button type="button" class="chip" data-ladder="L4,A100,H100,G4,T4">Any GPU</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="r-wait-minutes">Server Queue Wait Timeout (Minutes)</label>
+                    <input type="number" class="input mono" id="r-wait-minutes" value="20" min="1" max="120" step="1" />
+                  </div>
+                  <div class="field">
+                    <label for="r-runtime-name">Attach Specific Runtime ID (Optional)</label>
+                    <input type="text" class="input mono" id="r-runtime-name" value="" placeholder="Blank = auto-acquire from ladder" />
+                  </div>
+                </div>
+
+                <div class="field-grid">
+                  <label class="toggle-row" for="r-reuse-existing">
+                    <span class="toggle-text">
+                      <strong>Reuse Active GPU Runtime</strong>
+                      <span>Attach to an already running GPU before allocating a new one.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="r-reuse-existing" checked />
+                  </label>
+                  <label class="toggle-row" for="r-auto-disconnect">
+                    <span class="toggle-text">
+                      <strong>Safe Auto-Disconnect on Finish</strong>
+                      <span>Deletes Colab runtime after outputs verify to stop compute burn.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="r-auto-disconnect" checked />
+                  </label>
+                </div>
+
+                <details class="deck-details" id="r-advanced-details">
+                  <summary>Preview Trim, Chunking &amp; Hardware Overrides</summary>
+                  <div class="field-grid cols-3">
+                    <div class="field">
+                      <label for="r-test-seconds">Preview Test Seconds (0 = Full)</label>
+                      <input type="number" class="input mono" id="r-test-seconds" value="0" min="0" max="600" />
+                    </div>
+                    <div class="field">
+                      <label for="r-test-start-time">Preview Start Time</label>
+                      <input type="text" class="input mono" id="r-test-start-time" value="0" placeholder="0 or 00:01:20" />
+                    </div>
+                    <div class="field">
+                      <label for="r-chunk-seconds">Checkpoint Chunk Seconds (0 = Off)</label>
+                      <input type="number" class="input mono" id="r-chunk-seconds" value="30" min="0" max="600" />
+                    </div>
+                    <div class="field">
+                      <label for="r-gpu-profile">Force GPU Profile Override</label>
+                      <select class="select" id="r-gpu-profile"></select>
+                    </div>
+                    <label class="toggle-row" for="r-use-deinterlace">
+                      <span class="toggle-text">
+                        <strong>Inline BWDIF Deinterlace</strong>
+                        <span>Quick pass inside Stage 1 if not pre-fixed in Tool 1.</span>
+                      </span>
+                      <input type="checkbox" class="toggle-check" id="r-use-deinterlace" />
+                    </label>
+                    <label class="toggle-row" for="r-standard-mem">
+                      <span class="toggle-text">
+                        <strong>Standard RAM Shape</strong>
+                        <span>Disable High-RAM request when acquiring GPU.</span>
+                      </span>
+                      <input type="checkbox" class="toggle-check" id="r-standard-mem" />
+                    </label>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sticky Mastering Monitor Column -->
+          <aside class="inspector-sticky" aria-label="Live mastering inspector">
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-green" id="led-monitor-state"></span> Live Signal Monitor</div>
+                <span class="module-badge" id="vfd-profile-tag">LIVE</span>
+              </div>
+              <div class="module-body">
+                <!-- Preview simulators -->
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="r-preview-aspect">Simulate Source</label>
+                    <select class="select" id="r-preview-aspect">
+                      <option value="640x480" selected>4:3 NTSC (640×480)</option>
+                      <option value="768x576">4:3 PAL (768×576)</option>
+                      <option value="1920x1080">16:9 HD (1920×1080)</option>
+                      <option value="720x480">4:3 Raw DV (720×480)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="r-preview-gpu">Simulate Target GPU</label>
+                    <select class="select" id="r-preview-gpu">
+                      <option value="">Auto (from Ladder)</option>
+                      <option value="G4">G4 · 96GB Blackwell</option>
+                      <option value="H100">H100 · 80GB Hopper</option>
+                      <option value="A100_80GB">A100 · 80GB Ampere</option>
+                      <option value="A100_40GB">A100 · 40GB Ampere</option>
+                      <option value="L4">L4 · 24GB Ada</option>
+                      <option value="T4">T4 · 16GB Turing</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Recessed VFD Readout Glass -->
+                <div class="vfd-screen" id="vfd-monitor">
+                  <div class="vfd-canvas-hero">
+                    <div>
+                      <div class="vfd-label">Master Output Canvas</div>
+                      <div class="vfd-big-res" id="vfd-res-out">2880×2160</div>
+                    </div>
+                    <span class="vfd-aspect-tag" id="vfd-aspect">4:3 · 4K TIER</span>
+                  </div>
+
+                  <div class="vfd-kv-grid">
+                    <div class="vfd-kv">
+                      <span class="k">FlashVSR Canvas</span>
+                      <span class="v" id="vfd-flash-canvas">2880×2160</span>
+                    </div>
+                    <div class="vfd-kv">
+                      <span class="k">Simulated GPU</span>
+                      <span class="v amber" id="vfd-gpu-model">G4 (95.6 GB)</span>
+                    </div>
+                    <div class="vfd-kv span-2">
+                      <span class="k">Stage 2 Tuning</span>
+                      <span class="v" id="vfd-stage2-tune">--</span>
+                    </div>
+                    <div class="vfd-kv">
+                      <span class="k">Stage 3 Motion</span>
+                      <span class="v" id="vfd-stage3-tune">--</span>
+                    </div>
+                    <div class="vfd-kv">
+                      <span class="k">SeedVR2 Rec</span>
+                      <span class="v" id="vfd-seedvr2-rec">--</span>
+                    </div>
+                    <div class="vfd-kv span-2">
+                      <span class="k">Run ID Tag</span>
+                      <span class="v ok" id="vfd-run-id">--</span>
+                    </div>
+                  </div>
+
+                  <div class="vfd-divider"></div>
+
+                  <div class="vfd-output-line">
+                    <strong>OUTPUT:</strong> <span id="vfd-filename">--</span>
+                  </div>
+                </div>
+
+                <!-- Live Pre-Flight Guardrails -->
+                <div class="alert-stack" id="r-guardrails"></div>
+
+                <!-- Transport Action Controls -->
+                <div class="transport-stack">
+                  <button type="button" class="btn btn-lg btn-rec" id="btn-run-pipeline">● Run Restore on Colab API</button>
+                  <div class="transport-secondary">
+                    <button type="button" class="btn" id="btn-dryrun-pipeline">Dry-Run Preflight</button>
+                    <button type="button" class="btn" id="btn-copy-cli">Copy CLI Cmd</button>
+                  </div>
+                </div>
+
+                <details class="deck-details" open>
+                  <summary>Synced CLI Command</summary>
+                  <pre class="cli-box" id="r-cli-preview">python -m pipeline.colab_api run ...</pre>
+                </details>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 2: JOBS & CHECKPOINTS
+           ================================================================ -->
+      <section class="view-panel" id="view-jobs">
+        <div class="view-head">
+          <div>
+            <h2>Jobs, Live Console &amp; Checkpoint Manager</h2>
+            <p>Watch live Colab API job streams, re-attach to detached remote runs if your browser or PC slept, and safely inspect or clean chunk checkpoints.</p>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="btn btn-sm" id="btn-jobs-refresh">Refresh Jobs</button>
+            <button type="button" class="btn btn-sm btn-teal" id="btn-attach-latest">Re-Attach Latest Job</button>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="jobs-layout">
+            <!-- Left Job Queue & Saved Records -->
+            <div class="stack">
+              <div class="chassis-module">
+                <div class="module-bar">
+                  <div class="module-title"><span class="led on-teal"></span> Active &amp; Session Jobs</div>
+                  <span class="module-badge" id="jobs-active-count">0</span>
+                </div>
+                <div class="module-body">
+                  <div class="job-list" id="jobs-active-list">
+                    <div class="muted">No jobs launched yet in this session.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chassis-module">
+                <div class="module-bar">
+                  <div class="module-title"><span class="led"></span> Saved Detached Records</div>
+                  <span class="module-badge">Re-Attachable</span>
+                </div>
+                <div class="module-body">
+                  <div class="job-list" id="jobs-saved-list">
+                    <div class="muted">No saved Colab job records found yet.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right VFD Live Terminal -->
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-green" id="led-console-state"></span> <span id="console-job-title">VFD Telemetry Console</span></div>
+                <div class="chip-row">
+                  <button type="button" class="btn btn-sm" id="btn-console-copy">Copy Log</button>
+                  <button type="button" class="btn btn-sm btn-danger hidden" id="btn-console-stop-rt">Stop Job GPU</button>
+                </div>
+              </div>
+              <div class="module-body">
+                <div class="chip-row" id="console-job-meta">
+                  <span class="badge">IDLE</span>
+                </div>
+                <pre class="vfd-console" id="jobs-console">MV RESTORE DECK TELEMETRY READY.
+Launch a Restore job, Pre-Restore Tool, GPU Acquirer, or Dry-Run to stream live output here.</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Checkpoint Manager -->
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Chunk Checkpoint Manager (Local &amp; Google Drive)</div>
+              <span class="module-badge">Safe Dry-Run Default</span>
+            </div>
+            <div class="module-body">
+              <div class="field-grid cols-3">
+                <div class="field">
+                  <label>Checkpoint Location</label>
+                  <div class="seg-group" id="cp-loc-seg">
+                    <button type="button" class="seg-btn active" data-loc="local" id="cp-loc-local">Local PC Folder</button>
+                    <button type="button" class="seg-btn" data-loc="drive" id="cp-loc-drive">Google Drive (via API)</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="cp-dir">Directory / Drive Work Folder</label>
+                  <input type="text" class="input mono" id="cp-dir" value="./colab_api_output" />
+                </div>
+                <div class="field">
+                  <label for="cp-action">Action</label>
+                  <select class="select" id="cp-action"></select>
+                </div>
+                <div class="field">
+                  <label for="cp-target-run">Target Run ID (for delete_one)</label>
+                  <input type="text" class="input mono" id="cp-target-run" value="" placeholder="Exact run_id or #index" />
+                </div>
+                <label class="toggle-row" for="cp-confirm-delete">
+                  <span class="toggle-text">
+                    <strong>Confirm Permanent Deletion</strong>
+                    <span>Leave OFF to preview what would be deleted first.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="cp-confirm-delete" />
+                </label>
+                <div class="field" style="justify-content: flex-end;">
+                  <button type="button" class="btn btn-teal" id="btn-cp-run">Run Checkpoint Action</button>
+                </div>
+              </div>
+              <div class="deck-table-wrap">
+                <table class="deck-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Run ID</th>
+                      <th>Chunks</th>
+                      <th>Size</th>
+                      <th>Engine / Res</th>
+                      <th>Final Master</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cp-table-body">
+                    <tr><td colspan="6" class="muted">Click "Run Checkpoint Action" to scan checkpoints.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 3: TOOL 0 — DVD RIPPER
+           ================================================================ -->
+      <section class="view-panel" id="view-dvd">
+        <div class="view-head">
+          <div>
+            <h2>Tool 0 · DVD Ripper (VIDEO_TS &amp; ISO → Lossless MKV)</h2>
+            <p>Extract bit-exact MPEG-2 video + AC-3/LPCM audio from DVD folders or ISO images, split Greatest Hits discs into individual music videos by chapter, or repair broken VOB timestamps.</p>
+          </div>
+        </div>
+
+        <div class="tool-layout">
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> DVD Extraction Deck</div>
+              <span class="module-badge">Zero Re-Encoding · Lossless Remux</span>
+            </div>
+            <div class="module-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="dvd-source">DVD Source (VIDEO_TS folder, .iso, or .vob)</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="dvd-source" value="auto_find_dvd" />
+                    <button type="button" class="btn btn-sm" data-browse-target="dvd-source" data-browse-storage="dvd-storage">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="dvd-action">Action</label>
+                  <select class="select" id="dvd-action"></select>
+                </div>
+                <div class="field">
+                  <label for="dvd-titles">Titles to Extract</label>
+                  <input type="text" class="input mono" id="dvd-titles" value="all" placeholder="all, 1, or 1,2,4" />
+                </div>
+                <div class="field">
+                  <label for="dvd-backend">Extraction Backend</label>
+                  <select class="select" id="dvd-backend"></select>
+                </div>
+                <div class="field">
+                  <label for="dvd-min-dur">Min Title Duration (Seconds)</label>
+                  <input type="number" class="input mono" id="dvd-min-dur" value="60" min="1" />
+                </div>
+                <div class="field">
+                  <label for="dvd-min-chap">Min Chapter Length (Seconds)</label>
+                  <input type="number" class="input mono" id="dvd-min-chap" value="30" min="1" step="1" />
+                </div>
+                <div class="field">
+                  <label for="dvd-container">Output Container</label>
+                  <select class="select" id="dvd-container">
+                    <option value="mkv" selected>mkv (Recommended — preserves AC-3/LPCM)</option>
+                    <option value="mp4">mp4</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dvd-audio-idx">Audio Track Index (Blank = Keep All)</label>
+                  <input type="number" class="input mono" id="dvd-audio-idx" value="" placeholder="Blank = all tracks (0 = first)" min="0" />
+                </div>
+                <div class="field span-2">
+                  <label for="dvd-subdir">Output Subfolder (Optional)</label>
+                  <input type="text" class="input mono" id="dvd-subdir" value="" placeholder="Leave blank to place directly in work folder" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared Tool Run Sidebar -->
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Run via Colab API</div>
+            </div>
+            <div class="module-body">
+              <div class="field">
+                <label for="dvd-storage">Storage Mode</label>
+                <select class="select" id="dvd-storage">
+                  <option value="drive" selected>Google Drive (MyDrive/upscale)</option>
+                  <option value="local">Local PC (Upload / Download)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dvd-gpu">Runtime Accelerator</label>
+                <input type="text" class="input mono" id="dvd-gpu" value="NONE" />
+                <span class="field-hint"><code>NONE</code> uses fast CPU runtime (no GPU quota needed for DVD remuxing).</span>
+              </div>
+              <div class="transport-stack">
+                <button type="button" class="btn btn-rec" id="btn-run-dvd">● Run DVD Tool on Colab API</button>
+                <button type="button" class="btn" id="btn-dryrun-dvd">Dry-Run / Show CLI</button>
+              </div>
+              <pre class="cli-box hidden" id="dvd-cli-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 4: TOOL 1 — 720x480 & SOURCE FIX
+           ================================================================ -->
+      <section class="view-panel" id="view-source">
+        <div class="view-head">
+          <div>
+            <h2>Tool 1 · 720×480 Source Inspector &amp; Pre-Processor</h2>
+            <p>Detect interlaced/telecined 2000s MVs, apply inverse telecine (29.97i → 23.976p) or motion-adaptive deinterlacing, crop black bars, convert Rec.601 SD colors to Rec.709, and bake square pixels before upscaling.</p>
+          </div>
+        </div>
+
+        <div class="tool-layout">
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> Signal Conditioning &amp; IVTC</div>
+              <span class="module-badge">Outputs *_prepped.mkv</span>
+            </div>
+            <div class="module-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="src-input">Input Video</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="src-input" value="1" />
+                    <button type="button" class="btn btn-sm" data-browse-target="src-input" data-browse-storage="src-storage">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="src-action">Action</label>
+                  <select class="select" id="src-action"></select>
+                </div>
+                <div class="field span-2">
+                  <label for="src-manual-crop">Manual Crop Override (w:h:x:y, Blank = Auto-Detect)</label>
+                  <input type="text" class="input mono" id="src-manual-crop" value="" placeholder="e.g. 704:464:8:8 or leave blank for auto cropdetect" />
+                </div>
+                <label class="toggle-row" for="src-fix-color">
+                  <span class="toggle-text">
+                    <strong>Convert SD Rec.601 → HD Rec.709</strong>
+                    <span>Prevents green/red skin-tone shift when upscaling SD DVDs to HD/4K.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="src-fix-color" checked />
+                </label>
+                <label class="toggle-row" for="src-light-deblock">
+                  <span class="toggle-text">
+                    <strong>Light MPEG-2 Deblock</strong>
+                    <span>Gently softens DVD macroblocks without smearing fine detail.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="src-light-deblock" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Run via Colab API</div>
+            </div>
+            <div class="module-body">
+              <div class="field">
+                <label for="src-storage">Storage Mode</label>
+                <select class="select" id="src-storage">
+                  <option value="drive" selected>Google Drive (MyDrive/upscale)</option>
+                  <option value="local">Local PC (Upload / Download)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="src-gpu">Runtime Accelerator</label>
+                <input type="text" class="input mono" id="src-gpu" value="NONE" />
+              </div>
+              <div class="transport-stack">
+                <button type="button" class="btn btn-rec" id="btn-run-source">● Run Source Fix on Colab API</button>
+                <button type="button" class="btn" id="btn-dryrun-source">Dry-Run / Show CLI</button>
+              </div>
+              <pre class="cli-box hidden" id="src-cli-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 5: TOOL 2 — MV CLEANUP & QC
+           ================================================================ -->
+      <section class="view-panel" id="view-mv">
+        <div class="view-head">
+          <div>
+            <h2>Tool 2 · MV Restoration Cleanup &amp; QC Suite</h2>
+            <p>Fix classic 2000s VHS head-switching noise, chroma shift, NTSC rainbowing, MTV/broadcast station logos, 7.5 IRE lifted black levels, and leader slates before diffusion upscaling.</p>
+          </div>
+        </div>
+
+        <div class="tool-layout">
+          <div class="stack">
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> MV Cleanup Action &amp; Presets</div>
+                <span class="module-badge">Click Preset to Auto-Fill Controls</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="mv-input">Input Video</label>
+                    <div class="input-row">
+                      <input type="text" class="input mono" id="mv-input" value="1" />
+                      <button type="button" class="btn btn-sm" data-browse-target="mv-input" data-browse-storage="mv-storage">Browse</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="mv-action">Tool Action</label>
+                    <select class="select" id="mv-action"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="mv-preset">MV Cleanup Preset</label>
+                  <select class="select" id="mv-preset"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-teal"></span> Analog, Chroma, Logo &amp; Levels Controls</div>
+                <span class="module-badge">Outputs *_cleaned.mkv</span>
+              </div>
+              <div class="module-body">
+                <div class="field-grid cols-3">
+                  <div class="field">
+                    <label for="mv-vhs-bottom">VHS Bottom Crop (px)</label>
+                    <input type="number" class="input mono" id="mv-vhs-bottom" value="0" min="0" max="64" step="2" />
+                  </div>
+                  <div class="field">
+                    <label for="mv-side-crop">Side Overscan Crop (px)</label>
+                    <input type="number" class="input mono" id="mv-side-crop" value="0" min="0" max="64" step="2" />
+                  </div>
+                  <div class="field">
+                    <label for="mv-delogo">Station Delogo Rect (x:y:w:h)</label>
+                    <input type="text" class="input mono" id="mv-delogo" value="" placeholder="e.g. 580:28:110:52" />
+                  </div>
+                  <div class="field">
+                    <label for="mv-chroma-x">Chroma Shift X (px)</label>
+                    <input type="number" class="input mono" id="mv-chroma-x" value="0" step="0.5" min="-16" max="16" />
+                  </div>
+                  <div class="field">
+                    <label for="mv-chroma-y">Chroma Shift Y (px)</label>
+                    <input type="number" class="input mono" id="mv-chroma-y" value="0" step="0.5" min="-16" max="16" />
+                  </div>
+                  <div class="field">
+                    <label for="mv-broadcast-levels">Broadcast 7.5 IRE Levels</label>
+                    <select class="select" id="mv-broadcast-levels"></select>
+                  </div>
+                  <div class="field">
+                    <label for="mv-deblock">Deblock Filter</label>
+                    <select class="select" id="mv-deblock"></select>
+                  </div>
+                  <div class="field">
+                    <label for="mv-denoise">Denoise Strength</label>
+                    <select class="select" id="mv-denoise"></select>
+                  </div>
+                  <div class="field">
+                    <label for="mv-diag-ts">Diagnostic Timestamp</label>
+                    <input type="text" class="input mono" id="mv-diag-ts" value="00:00:25" />
+                  </div>
+                </div>
+
+                <div class="field-grid">
+                  <label class="toggle-row" for="mv-fix-rainbow">
+                    <span class="toggle-text">
+                      <strong>Fix NTSC Rainbowing / Dot Crawl</strong>
+                      <span>Temporal chroma smoothing for composite captures.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="mv-fix-rainbow" />
+                  </label>
+                  <label class="toggle-row" for="mv-deband">
+                    <span class="toggle-text">
+                      <strong>Gradfun Deband</strong>
+                      <span>Smooths 8-bit sky &amp; dark stage lighting banding.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="mv-deband" />
+                  </label>
+                  <label class="toggle-row" for="mv-fix-601">
+                    <span class="toggle-text">
+                      <strong>Rec.601 → Rec.709 Matrix</strong>
+                      <span>Apply SD→HD color matrix conversion during cleanup.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="mv-fix-601" />
+                  </label>
+                  <label class="toggle-row" for="mv-4way">
+                    <span class="toggle-text">
+                      <strong>Create 4-Way Cadence Clip</strong>
+                      <span>For <code>cadence_diagnostic</code> action.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="mv-4way" checked />
+                  </label>
+                </div>
+
+                <details class="deck-details">
+                  <summary>Logo Grid &amp; Slate Trim Parameters</summary>
+                  <div class="field-grid cols-3">
+                    <div class="field">
+                      <label for="mv-grid-step">Logo Grid Step (px)</label>
+                      <input type="number" class="input mono" id="mv-grid-step" value="64" min="16" max="256" />
+                    </div>
+                    <div class="field">
+                      <label for="mv-min-black">Min Black Slate (sec)</label>
+                      <input type="number" class="input mono" id="mv-min-black" value="0.5" min="0.1" step="0.1" />
+                    </div>
+                    <label class="toggle-row" for="mv-lossless-trim">
+                      <span class="toggle-text">
+                        <strong>Lossless Keyframe Trim</strong>
+                        <span>Fast stream-copy slate cut.</span>
+                      </span>
+                      <input type="checkbox" class="toggle-check" id="mv-lossless-trim" />
+                    </label>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Run via Colab API</div>
+            </div>
+            <div class="module-body">
+              <div class="field">
+                <label for="mv-storage">Storage Mode</label>
+                <select class="select" id="mv-storage">
+                  <option value="drive" selected>Google Drive (MyDrive/upscale)</option>
+                  <option value="local">Local PC (Upload / Download)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mv-gpu">Runtime Accelerator</label>
+                <input type="text" class="input mono" id="mv-gpu" value="NONE" />
+              </div>
+              <div class="transport-stack">
+                <button type="button" class="btn btn-rec" id="btn-run-mv">● Run MV Tool on Colab API</button>
+                <button type="button" class="btn" id="btn-dryrun-mv">Dry-Run / Show CLI</button>
+              </div>
+              <pre class="cli-box hidden" id="mv-cli-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 6: TOOL 4 — AUDIO STUDIO
+           ================================================================ -->
+      <section class="view-panel" id="view-audio">
+        <div class="view-head">
+          <div>
+            <h2>Tool 4 · Audio Studio &amp; External Studio FLAC/WAV Sync</h2>
+            <p>Upgrade lossy DVD AC-3 audio, normalize loudness to EBU R128 (-14 / -16 / -23 LUFS), or automatically align a lossless CD/streaming FLAC master onto your restored video via FFT cross-correlation — including PAL 4.096% speedup correction.</p>
+          </div>
+        </div>
+
+        <div class="tool-layout">
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> Mastering Audio Console</div>
+              <span class="module-badge">FFT Auto-Sync · EBU R128 · PAL Fix</span>
+            </div>
+            <div class="module-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="aud-input">Input Video</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="aud-input" value="1" />
+                    <button type="button" class="btn btn-sm" data-browse-target="aud-input" data-browse-storage="aud-storage">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="aud-mode">Output Audio Codec</label>
+                  <select class="select" id="aud-mode"></select>
+                </div>
+                <div class="field">
+                  <label for="aud-ext">External Studio Master (FLAC / WAV, Optional)</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="aud-ext" value="" placeholder="Leave blank to keep video's audio" />
+                    <button type="button" class="btn btn-sm" data-browse-target="aud-ext" data-browse-storage="aud-storage" data-browse-kind="audio">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="aud-lufs">2-Pass EBU R128 Loudness Target</label>
+                  <select class="select" id="aud-lufs"></select>
+                </div>
+                <div class="field">
+                  <label for="aud-delay">Manual Delay Offset (ms)</label>
+                  <input type="number" class="input mono" id="aud-delay" value="0" step="10" />
+                </div>
+                <div class="field">
+                  <label for="aud-out-name">Custom Output Filename (Optional)</label>
+                  <input type="text" class="input mono" id="aud-out-name" value="" placeholder="Auto-named if blank" />
+                </div>
+              </div>
+
+              <div class="field-grid cols-3">
+                <label class="toggle-row" for="aud-auto-sync">
+                  <span class="toggle-text">
+                    <strong>FFT Auto-Sync</strong>
+                    <span>Automatically measures exact offset vs video audio.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="aud-auto-sync" />
+                </label>
+                <label class="toggle-row" for="aud-pal-fix">
+                  <span class="toggle-text">
+                    <strong>PAL 4.096% Speedup Fix</strong>
+                    <span>Slows PAL 25fps audio to match 23.976fps master.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="aud-pal-fix" />
+                </label>
+                <label class="toggle-row" for="aud-pitch">
+                  <span class="toggle-text">
+                    <strong>Pitch-Preserving Stretch</strong>
+                    <span>Keeps original musical key during PAL correction.</span>
+                  </span>
+                  <input type="checkbox" class="toggle-check" id="aud-pitch" checked />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Run via Colab API</div>
+            </div>
+            <div class="module-body">
+              <div class="field">
+                <label for="aud-storage">Storage Mode</label>
+                <select class="select" id="aud-storage">
+                  <option value="drive" selected>Google Drive (MyDrive/upscale)</option>
+                  <option value="local">Local PC (Upload / Download)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="aud-gpu">Runtime Accelerator</label>
+                <input type="text" class="input mono" id="aud-gpu" value="NONE" />
+              </div>
+              <div class="transport-stack">
+                <button type="button" class="btn btn-rec" id="btn-run-audio">● Run Audio Tool on Colab API</button>
+                <button type="button" class="btn" id="btn-dryrun-audio">Dry-Run / Show CLI</button>
+              </div>
+              <pre class="cli-box hidden" id="aud-cli-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 7: TOOL 3 — BEFORE / AFTER COMPARE
+           ================================================================ -->
+      <section class="view-panel" id="view-compare">
+        <div class="view-head">
+          <div>
+            <h2>Tool 3 · Before / After Visual Comparison Generator</h2>
+            <p>Generate synchronized side-by-side, animated split-wipe, or stacked comparison MP4s plus a high-res contact sheet PNG to verify detail gains and color fidelity.</p>
+          </div>
+        </div>
+
+        <div class="tool-layout">
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> A/B Comparison Deck</div>
+              <span class="module-badge">MP4 + Contact Sheet PNG</span>
+            </div>
+            <div class="module-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="cmp-before">Before Video (Original)</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="cmp-before" value="1" />
+                    <button type="button" class="btn btn-sm" data-browse-target="cmp-before" data-browse-storage="cmp-storage">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="cmp-after">After Video (Restored)</label>
+                  <div class="input-row">
+                    <input type="text" class="input mono" id="cmp-after" value="auto_latest_output" />
+                    <button type="button" class="btn btn-sm" data-browse-target="cmp-after" data-browse-storage="cmp-storage">Browse</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="cmp-mode">Comparison Layout</label>
+                  <select class="select" id="cmp-mode"></select>
+                </div>
+                <div class="field">
+                  <label for="cmp-start">Sample Start Time</label>
+                  <input type="text" class="input mono" id="cmp-start" value="00:00:30" placeholder="0 or 00:00:30" />
+                </div>
+                <div class="field">
+                  <label for="cmp-seconds">Sample Duration (Seconds)</label>
+                  <input type="number" class="input mono" id="cmp-seconds" value="10" min="1" max="120" />
+                </div>
+                <div class="field">
+                  <label for="cmp-out-name">Output Filename (Optional)</label>
+                  <input type="text" class="input mono" id="cmp-out-name" value="" placeholder="Auto-named if blank" />
+                </div>
+                <div class="field">
+                  <label for="cmp-lbl-left">Left / Top Label</label>
+                  <input type="text" class="input" id="cmp-lbl-left" value="Original" />
+                </div>
+                <div class="field">
+                  <label for="cmp-lbl-right">Right / Bottom Label</label>
+                  <input type="text" class="input" id="cmp-lbl-right" value="Restored" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-amber"></span> Run via Colab API</div>
+            </div>
+            <div class="module-body">
+              <div class="field">
+                <label for="cmp-storage">Storage Mode</label>
+                <select class="select" id="cmp-storage">
+                  <option value="drive" selected>Google Drive (MyDrive/upscale)</option>
+                  <option value="local">Local PC (Upload / Download)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cmp-gpu">Runtime Accelerator</label>
+                <input type="text" class="input mono" id="cmp-gpu" value="NONE" />
+              </div>
+              <div class="transport-stack">
+                <button type="button" class="btn btn-rec" id="btn-run-compare">● Generate Compare on Colab API</button>
+                <button type="button" class="btn" id="btn-dryrun-compare">Dry-Run / Show CLI</button>
+              </div>
+              <pre class="cli-box hidden" id="cmp-cli-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 8: COLAB API & RUNTIMES
+           ================================================================ -->
+      <section class="view-panel" id="view-colab">
+        <div class="view-head">
+          <div>
+            <h2>Colab Public API Connection &amp; GPU Runtimes</h2>
+            <p>Connect your Google account via OAuth 2.0 PKCE or <code>gcloud</code> ADC, inspect eligible GPU specs, queue for hard-to-get GPUs (G4, H100, A100, L4), and manage live runtimes.</p>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="btn btn-sm" id="btn-colab-refresh-all">Refresh Status &amp; Runtimes</button>
+          </div>
+        </div>
+
+        <div class="stack">
+          <!-- Guided 3-step banner -->
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> Quick 3-Step First-Time Setup</div>
+              <span class="module-badge" id="colab-auth-badge">Not Connected</span>
+            </div>
+            <div class="module-body">
+              <div class="steps-grid">
+                <div class="step-box">
+                  <span class="step-num">Step 01</span>
+                  <strong>Enable Colab API in GCP</strong>
+                  <p>In Google Cloud Console, enable <code>colaboratory.googleapis.com</code> (and Google Drive API if using Drive mode) on a project.</p>
+                </div>
+                <div class="step-box">
+                  <span class="step-num">Step 02</span>
+                  <strong>Download Desktop OAuth JSON</strong>
+                  <p>Create an OAuth 2.0 <em>Desktop App</em> credential and download <code>client_secret.json</code> (or sign in with <code>gcloud auth application-default login</code>).</p>
+                </div>
+                <div class="step-box">
+                  <span class="step-num">Step 03</span>
+                  <strong>Sign In &amp; Queue for GPUs</strong>
+                  <p>Load your JSON below and click <strong>Start Browser Sign-In</strong>. Then queue across G4→H100→A100→L4 automatically.</p>
+                </div>
+              </div>
+
+              <div class="alert-stack" id="colab-auth-status-box"></div>
+
+              <div class="field-grid">
+                <!-- Left: OAuth PKCE Login -->
+                <div class="stack">
+                  <div class="field">
+                    <label for="c-secrets-file">Load <code>client_secret.json</code> (Stays Local on Your PC)</label>
+                    <input type="file" class="input" id="c-secrets-file" accept=".json,application/json" />
+                  </div>
+                  <div class="field">
+                    <label for="c-secrets-json">Or Paste <code>client_secret.json</code> Contents</label>
+                    <textarea class="textarea" id="c-secrets-json" placeholder='{"installed":{"client_id":"...","client_secret":"...","project_id":"..."}}'></textarea>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="c-client-id">Desktop Client ID (Optional if JSON set)</label>
+                      <input type="text" class="input mono" id="c-client-id" value="" placeholder="123456.apps.googleusercontent.com" />
+                    </div>
+                    <div class="field">
+                      <label for="c-client-secret">Client Secret (Optional)</label>
+                      <input type="password" class="input mono" id="c-client-secret" value="" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right: Quota Project + Actions -->
+                <div class="stack">
+                  <div class="field">
+                    <label for="c-quota-project">GCP Quota Project ID (<code>x-goog-user-project</code>)</label>
+                    <div class="input-row">
+                      <input type="text" class="input mono" id="c-quota-project" value="" placeholder="my-colab-project-id" />
+                      <button type="button" class="btn btn-sm" id="btn-save-quota">Save</button>
+                    </div>
+                  </div>
+                  <label class="toggle-row" for="c-drive-scope">
+                    <span class="toggle-text">
+                      <strong>Include Google Drive Scope</strong>
+                      <span>Enables zero-mount Drive browsing &amp; direct uploads/downloads.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="c-drive-scope" checked />
+                  </label>
+                  <div class="transport-stack">
+                    <button type="button" class="btn btn-teal" id="btn-pkce-login">Start Browser OAuth Sign-In</button>
+                    <div class="transport-secondary">
+                      <button type="button" class="btn" id="btn-verify-adc">Verify gcloud ADC</button>
+                      <button type="button" class="btn btn-danger" id="btn-auth-logout">Sign Out</button>
+                    </div>
+                  </div>
+                  <div class="field-hint" id="c-pkce-state">PKCE Status: Idle</div>
+                </div>
+              </div>
+
+              <details class="deck-details">
+                <summary>View Full CLI Setup Reference</summary>
+                <pre class="cli-box" id="c-setup-guide" style="max-height: 240px;">Loading setup guide...</pre>
+              </details>
+            </div>
+          </div>
+
+          <!-- GPU Acquirer & Active Runtimes -->
+          <div class="field-grid">
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-amber"></span> GPU Priority Ladder Acquirer</div>
+                <span class="module-badge">Server Queue Wait</span>
+              </div>
+              <div class="module-body">
+                <div class="field">
+                  <label for="c-acq-ladder">Priority Ladder</label>
+                  <input type="text" class="input mono" id="c-acq-ladder" value="G4,H100,A100,L4" />
+                </div>
+                <div class="field">
+                  <label for="c-acq-wait">Wait Timeout (Minutes)</label>
+                  <input type="number" class="input mono" id="c-acq-wait" value="15" min="1" max="120" />
+                </div>
+                <div class="field-grid">
+                  <label class="toggle-row" for="c-acq-no-reuse">
+                    <span class="toggle-text">
+                      <strong>Force Fresh Runtime</strong>
+                      <span>Do not reuse existing GPU.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="c-acq-no-reuse" />
+                  </label>
+                  <label class="toggle-row" for="c-acq-std-mem">
+                    <span class="toggle-text">
+                      <strong>Standard RAM</strong>
+                      <span>Disable High-RAM shape.</span>
+                    </span>
+                    <input type="checkbox" class="toggle-check" id="c-acq-std-mem" />
+                  </label>
+                </div>
+                <button type="button" class="btn btn-rec" id="btn-colab-acquire">● Queue &amp; Acquire GPU Now</button>
+              </div>
+            </div>
+
+            <div class="chassis-module">
+              <div class="module-bar">
+                <div class="module-title"><span class="led on-green"></span> Active Colab Runtimes</div>
+                <button type="button" class="btn btn-sm" id="btn-refresh-runtimes">Refresh</button>
+              </div>
+              <div class="module-body">
+                <div class="deck-table-wrap">
+                  <table class="deck-table">
+                    <thead>
+                      <tr>
+                        <th>Spec</th>
+                        <th>TTL</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="colab-runtimes-body">
+                      <tr><td colspan="3" class="muted">Connect your account and click Refresh to list active runtimes.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Eligible GPU Specs Table -->
+          <div class="chassis-module">
+            <div class="module-bar">
+              <div class="module-title"><span class="led on-teal"></span> Subscription &amp; Eligible Runtime Specs</div>
+              <button type="button" class="btn btn-sm" id="btn-refresh-specs">Fetch Eligible Specs</button>
+            </div>
+            <div class="module-body">
+              <div class="deck-table-wrap">
+                <table class="deck-table">
+                  <thead>
+                    <tr>
+                      <th>Label</th>
+                      <th>Variant</th>
+                      <th>Accelerator</th>
+                      <th>Shape</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="colab-specs-body">
+                    <tr><td colspan="5" class="muted">Click "Fetch Eligible Specs" to query your live Colab Public API subscription.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       MODAL FILE BROWSER (GOOGLE DRIVE + LOCAL PC + INSTANT UPLOAD)
+       ==================================================================== -->
+  <div class="modal-backdrop" id="file-modal" role="dialog" aria-modal="true" aria-labelledby="file-modal-title">
+    <div class="modal-dialog">
+      <div class="module-bar">
+        <div class="module-title"><span class="led on-teal"></span> <span id="file-modal-title">Media File Browser</span></div>
+        <button type="button" class="btn btn-sm" id="btn-modal-close">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-grid">
+          <div class="field">
+            <label>Source Location</label>
+            <div class="seg-group" id="modal-source-seg">
+              <button type="button" class="seg-btn active" data-msrc="drive" id="modal-src-drive">Google Drive</button>
+              <button type="button" class="seg-btn" data-msrc="local" id="modal-src-local">Local PC</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="modal-path-input">Folder Path</label>
+            <div class="input-row">
+              <input type="text" class="input mono" id="modal-path-input" value="MyDrive/upscale" />
+              <button type="button" class="btn btn-sm" id="btn-modal-go">Load</button>
+              <button type="button" class="btn btn-sm hidden" id="btn-modal-up">Up</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chip-row hidden" id="modal-quick-dirs" aria-label="Quick OS folders"></div>
+
+        <div class="file-list" id="modal-file-list">
+          <div class="muted" style="padding: 12px;">Click Load to browse media files.</div>
+        </div>
+
+        <div class="drop-zone hidden" id="modal-upload-zone">
+          <div>
+            <strong>Upload file into this Local staging folder</strong>
+            <div class="field-hint">Drag &amp; drop a video or FLAC/WAV audio file here.</div>
+          </div>
+          <div>
+            <input type="file" id="modal-upload-input" class="hidden" />
+            <button type="button" class="btn btn-sm btn-teal" id="btn-modal-upload">Upload File</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       HANDHELD PHONE VFD MINI-BAR + BOTTOM HARDWARE DOCK + SHEETS
+       (Shown cleanly when data-device="phone")
+       ==================================================================== -->
+  <div class="mobile-mini-monitor" id="mobile-mini-monitor" aria-label="Live signal status">
+    <button type="button" class="mini-vfd-readout" id="btn-mob-jump-monitor" title="Jump to full Live Signal Monitor">
+      <span class="led on-green" id="mob-mini-led"></span>
+      <span class="mono mini-res" id="mob-mini-res">2880×2160</span>
+      <span class="mono mini-gpu" id="mob-mini-gpu">L4</span>
+    </button>
+    <button type="button" class="btn btn-sm btn-rec" id="btn-mob-run">● Run</button>
+  </div>
+
+  <nav class="mobile-dock" id="mobile-dock" aria-label="Handheld navigation">
+    <button type="button" class="dock-btn active" data-mob-tab="restore" id="mob-tab-restore">
+      <span class="led"></span>
+      <span>Restore</span>
+    </button>
+    <button type="button" class="dock-btn" data-mob-tab="tools" id="mob-tab-tools">
+      <span class="led"></span>
+      <span>Tools</span>
+    </button>
+    <button type="button" class="dock-btn" data-mob-tab="jobs" id="mob-tab-jobs">
+      <span class="led" id="led-mob-jobs"></span>
+      <span>Jobs <small class="mono" id="mob-tab-jobs-badge">0</small></span>
+    </button>
+    <button type="button" class="dock-btn" data-mob-tab="colab" id="mob-tab-colab">
+      <span class="led" id="led-mob-colab"></span>
+      <span>Colab</span>
+    </button>
+    <button type="button" class="dock-btn" data-mob-tab="deck" id="mob-tab-deck">
+      <span class="led"></span>
+      <span>Deck</span>
+    </button>
+  </nav>
+
+  <!-- Tools Picker Bottom Sheet (Phone / Tablet) -->
+  <div class="modal-backdrop sheet-backdrop" id="tools-sheet" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
+    <div class="modal-dialog sheet-dialog">
+      <div class="module-bar">
+        <div class="module-title"><span class="led on-teal"></span> <span id="tools-sheet-title">Pre-Restore &amp; Finishing Tools</span></div>
+        <button type="button" class="btn btn-sm" id="btn-tools-sheet-close">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="sheet-grid">
+          <button type="button" class="preset-pad" data-sheet-view="dvd" id="sheet-dvd">
+            <div class="preset-pad-head"><span class="led on-teal"></span> Tool 0 · DVD Ripper</div>
+            <div class="preset-pad-desc">Lossless VIDEO_TS / .iso → MKV &amp; Greatest Hits chapter split.</div>
+          </button>
+          <button type="button" class="preset-pad" data-sheet-view="source" id="sheet-source">
+            <div class="preset-pad-head"><span class="led on-teal"></span> Tool 1 · 720×480 &amp; Source Fix</div>
+            <div class="preset-pad-desc">Probe telecine/interlacing, IVTC, crop black bars, Rec.601→709.</div>
+          </button>
+          <button type="button" class="preset-pad" data-sheet-view="mv" id="sheet-mv">
+            <div class="preset-pad-head"><span class="led on-teal"></span> Tool 2 · MV Cleanup &amp; QC</div>
+            <div class="preset-pad-desc">VHS crop, chroma shift, rainbow fix, delogo, 7.5 IRE &amp; slate trim.</div>
+          </button>
+          <button type="button" class="preset-pad" data-sheet-view="audio" id="sheet-audio">
+            <div class="preset-pad-head"><span class="led on-teal"></span> Tool 4 · Audio Studio</div>
+            <div class="preset-pad-desc">AC-3→AAC, EBU R128 loudnorm, FLAC/WAV FFT sync &amp; PAL fix.</div>
+          </button>
+          <button type="button" class="preset-pad" data-sheet-view="compare" id="sheet-compare">
+            <div class="preset-pad-head"><span class="led on-teal"></span> Tool 3 · Before / After</div>
+            <div class="preset-pad-desc">Side-by-side, split-wipe, or stacked MP4 + contact sheet PNG.</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deck & Device Info Bottom Sheet (Phone / Tablet) -->
+  <div class="modal-backdrop sheet-backdrop" id="deck-sheet" role="dialog" aria-modal="true" aria-labelledby="deck-sheet-title">
+    <div class="modal-dialog sheet-dialog">
+      <div class="module-bar">
+        <div class="module-title"><span class="led on-amber"></span> <span id="deck-sheet-title">Deck, Device &amp; Display</span></div>
+        <button type="button" class="btn btn-sm" id="btn-deck-sheet-close">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="vfd-screen" style="padding: 10px 12px;">
+          <div class="vfd-label">Detected Hardware &amp; Mode</div>
+          <div class="vfd-value" id="deck-device-info">Detecting...</div>
+          <div class="vfd-output-line hidden" id="deck-lan-info"></div>
+        </div>
+        <div class="field">
+          <label for="deck-layout-select">Display Layout Mode</label>
+          <select class="select" id="deck-layout-select">
+            <option value="auto" selected>Auto (Device-Aware)</option>
+            <option value="phone">Handheld Phone Deck</option>
+            <option value="tablet">Tablet Deck</option>
+            <option value="desktop">Desktop Studio</option>
+          </select>
+        </div>
+        <div class="transport-secondary">
+          <button type="button" class="btn" id="btn-deck-theme">Switch Chassis Theme</button>
+          <button type="button" class="btn btn-teal" id="btn-deck-acquire">Acquire GPU</button>
+        </div>
+        <button type="button" class="btn btn-teal hidden" id="btn-deck-install-pwa">Install MV Restore Deck App</button>
+        <button type="button" class="btn btn-danger" id="btn-deck-stop-all">Stop All Active GPUs</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Tray -->
+  <div class="toast-tray" id="toast-tray" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

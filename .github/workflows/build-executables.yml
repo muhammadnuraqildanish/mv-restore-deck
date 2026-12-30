@@ -1,0 +1,87 @@
+name: Build Native Executables (Windows / macOS / Linux / Universal+Android)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-universal-pyz:
+    name: Universal .pyz & Android/OS Launchers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -W error build_executables.py
+      - run: python3 -W error validate_pipeline.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_Universal_And_Android
+          path: |
+            dist/mv_restore_deck.pyz
+            dist/MV_Restore_Deck_v2.2.0_Universal.zip
+
+  build-native:
+    name: Standalone Native (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows-x64
+            artifact: dist/native/MV_Restore_Deck.exe
+          - os: macos-14
+            label: macOS-arm64
+            artifact: dist/native/MV_Restore_Deck
+          - os: macos-13
+            label: macOS-x64
+            artifact: dist/native/MV_Restore_Deck
+          - os: ubuntu-latest
+            label: Linux-x64
+            artifact: dist/native/MV_Restore_Deck
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pyinstaller
+      - run: python build_executables.py --native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_${{ matrix.label }}
+          path: ${{ matrix.artifact }}
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-universal-pyz, build-native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+      - name: Prepare named release binaries
+        run: |
+          mkdir -p out_release
+          cp release_assets/MV_Restore_Deck_Universal_And_Android/mv_restore_deck.pyz out_release/
+          cp release_assets/MV_Restore_Deck_Universal_And_Android/MV_Restore_Deck_v2.2.0_Universal.zip out_release/
+          cp release_assets/MV_Restore_Deck_Windows-x64/MV_Restore_Deck.exe out_release/MV_Restore_Deck_Windows_x64.exe
+          cp release_assets/MV_Restore_Deck_macOS-arm64/MV_Restore_Deck out_release/MV_Restore_Deck_macOS_arm64
+          cp release_assets/MV_Restore_Deck_macOS-x64/MV_Restore_Deck out_release/MV_Restore_Deck_macOS_x64
+          cp release_assets/MV_Restore_Deck_Linux-x64/MV_Restore_Deck out_release/MV_Restore_Deck_Linux_x64
+          cp combo_b_video_pipeline.ipynb out_release/
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" out_release/* \
+            --title "MV Restore Deck ${GITHUB_REF_NAME}" \
+            --generate-notes
