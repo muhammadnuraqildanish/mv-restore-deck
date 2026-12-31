@@ -209,21 +209,21 @@ ANDROID_QUICKSTART = """MV RESTORE DECK (v2.2.0) — ANDROID, WINDOWS, MACOS & L
 3. LINUX
    - Run directly:  ./mv_restore_deck.pyz   (or ./mv-restore-deck)
 
-4. ANDROID — TWO WAYS TO RUN!
-   Way A — Directly ON your Android phone/tablet (No PC needed):
-     1) Install Termux from F-Droid (https://f-droid.org/packages/com.termux/).
-     2) Copy mv_restore_deck.pyz and MV_Restore_Deck_Android_Termux.sh to Android Downloads.
-     3) In Termux run:
-          termux-setup-storage
-          pkg install -y python
-          bash ~/storage/downloads/MV_Restore_Deck_Android_Termux.sh
-     4) Chrome opens automatically in Handheld Phone Deck layout!
-        Tap Chrome Menu -> "Add to Home screen" to install MV Restore Deck as an Android app icon!
+4. ANDROID — NATIVE APK (RECOMMENDED, ZERO TERMUX!)
+   Way A — Install the Native Android App (No Termux, No PC needed):
+     1) Download MV_Restore_Deck_Android.apk from GitHub Releases or GitHub Actions.
+     2) Tap the APK to install and open "MV Restore Deck" directly from your home screen!
+     3) Embedded CPython 3.13 + Foreground Service + native file picker + automatic Chrome OAuth return.
 
    Way B — Control from Android over Wi-Fi (PC/Mac host):
      1) Start MV Restore Deck on Windows/Mac/Linux with `--lan` (or MV_Restore_Deck_Windows_LAN.bat).
      2) Open the printed http://192.168.x.x:7860/ URL in Chrome on your Android phone/tablet.
      3) The UI automatically switches to Handheld Phone / Tablet Touch layout!
+
+   Way C — Optional Termux CLI Fallback:
+     1) Install Termux from F-Droid (https://f-droid.org/packages/com.termux/).
+     2) Run: termux-setup-storage && pkg install -y python
+     3) Run: bash ~/storage/downloads/MV_Restore_Deck_Android_Termux.sh
 
 5. HEADLESS CLI VIA THE SAME EXECUTABLE
    python mv_restore_deck.pyz cli setup
@@ -354,6 +354,8 @@ def build_native_pyinstaller(dist_dir: Path) -> int:
         "MV_Restore_Deck",
         "--distpath",
         str(dist_dir / "native"),
+        "--collect-submodules",
+        "pipeline",
         "--add-data",
         f"{WEB_GUI_DIR}{sep}web_gui",
         "--add-data",

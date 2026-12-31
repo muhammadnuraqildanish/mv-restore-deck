@@ -731,21 +731,26 @@ def resolve_input_video(work_dir: str | Path, spec: str) -> Path:
             f"{format_media_file_listing(root, media)}"
         )
 
-    # 4. Exact filename in work_dir
-    exact = root / raw
-    if exact.is_file() and exact.stat().st_size > 0:
-        return exact
-
-    # 5. Case-insensitive exact filename match (across all non-empty files in work_dir)
+    # 4. Exact and case-insensitive filename match via directory listing first
+    #    (ensures canonical on-disk casing on case-insensitive filesystems such as macOS APFS)
     all_files = sorted(
         (p for p in root.iterdir() if p.is_file() and not p.name.startswith(".") and p.stat().st_size > 0),
         key=lambda p: p.name.lower(),
     ) if root.is_dir() else []
 
+    for p in all_files:
+        if p.name == raw:
+            return p
+
     raw_lower = raw.lower()
     for p in all_files:
         if p.name.lower() == raw_lower:
             return p
+
+    # 4b. Relative path / hidden file fallback inside work_dir
+    exact = root / raw
+    if exact.is_file() and exact.stat().st_size > 0:
+        return exact
 
     # 5b. Unambiguous stem match when user omitted the file extension
     stem_matches = [p for p in media if p.stem.lower() == raw_lower]

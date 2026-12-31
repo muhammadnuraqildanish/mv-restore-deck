@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="titanium_bg">#1C2128</color>
+    <color name="titanium_bar">#252B33</color>
+    <color name="titanium_panel">#2D343E</color>
+    <color name="titanium_text">#E6EDF3</color>
+    <color name="titanium_muted">#94A3B8</color>
+    <color name="vfd_cyan">#5EEAD4</color>
+    <color name="accent_blue">#0EA5E9</color>
+    <color name="silver_bar">#D9DFE7</color>
+</resources>

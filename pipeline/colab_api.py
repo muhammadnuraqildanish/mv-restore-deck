@@ -764,10 +764,29 @@ def run_oauth_pkce_login(
                 elif "code" in qs:
                     captured["code"] = (qs.get("code") or [""])[0]
                     captured["state"] = (qs.get("state") or [""])[0]
-                    body = (
-                        b"<html><body><h2>Google Colab API Authorized!</h2>"
-                        b"<p>You can close this browser tab and return to your terminal.</p></body></html>"
-                    )
+                    if os.environ.get("MV_RESTORE_ANDROID_APK") == "1":
+                        body = (
+                            b"<!DOCTYPE html><html><head><meta charset='utf-8'>"
+                            b"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                            b"<title>Google Colab API Authorized</title>"
+                            b"<style>body{margin:0;padding:32px 20px;background:#1c2128;color:#e6edf3;"
+                            b"font-family:system-ui,-apple-system,sans-serif;text-align:center}"
+                            b".card{max-width:420px;margin:40px auto;padding:24px;border-radius:12px;"
+                            b"background:#252b33;border:1px solid #3c4654}"
+                            b"h2{margin:0 0 12px;color:#5eead4}"
+                            b"a.btn{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:8px;"
+                            b"background:#0ea5e9;color:#fff;text-decoration:none;font-weight:700}</style>"
+                            b"</head><body><div class='card'><h2>Google Colab API Authorized!</h2>"
+                            b"<p>Sign-in succeeded. Returning you to MV Restore Deck...</p>"
+                            b"<a class='btn' href='mvrestoredeck://oauth-done'>Return to MV Restore Deck</a>"
+                            b"</div><script>setTimeout(function(){window.location.href='mvrestoredeck://oauth-done';},350);</script>"
+                            b"</body></html>"
+                        )
+                    else:
+                        body = (
+                            b"<html><body><h2>Google Colab API Authorized!</h2>"
+                            b"<p>You can close this browser tab and return to MV Restore Deck.</p></body></html>"
+                        )
                 else:
                     self.send_response(404)
                     self.end_headers()
@@ -2598,10 +2617,27 @@ class DriveRestClient:
 # ---------------------------------------------------------------------------
 
 
+_CUSTOM_URL_OPENER: Callable[[str], bool] | None = None
+
+
+def register_url_opener(opener: Callable[[str], bool] | None) -> None:
+    """Register a custom URL opener callback (used by the native Android APK Intent bridge)."""
+    global _CUSTOM_URL_OPENER
+    _CUSTOM_URL_OPENER = opener
+
+
 def open_url_cross_platform(url: str) -> bool:
-    """Open ``url`` in the user's browser across Windows, macOS, Linux, WSL, and Android/Termux."""
+    """Open ``url`` in the user's browser across Android APK, Windows, macOS, Linux, WSL, and Termux."""
+    if _CUSTOM_URL_OPENER is not None:
+        try:
+            if _CUSTOM_URL_OPENER(url):
+                return True
+        except Exception:
+            pass
+
     is_android = bool(
-        os.environ.get("ANDROID_ROOT")
+        os.environ.get("MV_RESTORE_ANDROID_APK") == "1"
+        or os.environ.get("ANDROID_ROOT")
         or os.environ.get("ANDROID_DATA")
         or os.environ.get("TERMUX_VERSION")
         or Path("/system/build.prop").is_file()
@@ -4075,6 +4111,8 @@ __all__ = [
     "JupyterRuntimeClient",
     "normalize_drive_folder_path",
     "DriveRestClient",
+    "register_url_opener",
+    "open_url_cross_platform",
     "build_pipeline_tarball",
     "generate_remote_driver_script",
     "save_job_record",

@@ -1,0 +1,37 @@
+# Normalize line endings across Windows, macOS, and Linux so embedded notebook
+# source parity tests (and frozen v2.0 / v2.1 snapshots) stay byte-identical.
+* text=auto eol=lf
+
+*.py text eol=lf
+*.ipynb text eol=lf
+*.sh text eol=lf
+*.command text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.webmanifest text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.svg text eol=lf
+*.kt text eol=lf
+*.kts text eol=lf
+*.gradle text eol=lf
+*.xml text eol=lf
+*.properties text eol=lf
+*.pro text eol=lf
+gradlew text eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.jar binary
+*.zip binary
+*.pyz binary
+*.apk binary

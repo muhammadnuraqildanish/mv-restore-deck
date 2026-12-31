@@ -188,10 +188,16 @@ def _build_quick_dirs(os_family: str) -> list[dict[str, str]]:
     home = Path.home()
     candidates: list[tuple[str, Path]] = []
     if os_family == "android":
+        env_dl = os.environ.get("MV_RESTORE_ANDROID_DOWNLOADS_DIR", "").strip()
+        env_stage = os.environ.get("MV_RESTORE_ANDROID_STAGING_DIR", "").strip()
+        if env_dl:
+            candidates.append(("App Downloads", Path(env_dl)))
+        if env_stage:
+            candidates.append(("Staged Uploads", Path(env_stage)))
         candidates.extend(
             [
                 ("Android Downloads", home / "storage" / "downloads"),
-                ("Shared Storage", Path("/storage/emulated/0/Download")),
+                ("Shared Downloads", Path("/storage/emulated/0/Download")),
                 ("DCIM / Movies", home / "storage" / "movies"),
                 ("Home", home),
             ]
@@ -240,12 +246,14 @@ def _build_quick_dirs(os_family: str) -> list[dict[str, str]]:
 
 
 def detect_host_device(host: str = "127.0.0.1", port: int = 7860) -> dict[str, Any]:
-    """Detect host OS, architecture, Android/Termux/WSL, packaging mode, and LAN URLs."""
+    """Detect host OS, architecture, Android APK/Termux/WSL, packaging mode, and LAN URLs."""
     sys_name = platform.system().lower()
     arch = platform.machine() or "unknown"
+    is_android_apk = os.environ.get("MV_RESTORE_ANDROID_APK") == "1"
     is_termux = bool(os.environ.get("TERMUX_VERSION") or "com.termux" in os.environ.get("PREFIX", ""))
     is_android = bool(
-        is_termux
+        is_android_apk
+        or is_termux
         or os.environ.get("ANDROID_ROOT")
         or os.environ.get("ANDROID_DATA")
         or Path("/system/build.prop").is_file()
@@ -260,7 +268,10 @@ def detect_host_device(host: str = "127.0.0.1", port: int = 7860) -> dict[str, A
 
     if is_android:
         os_family = "android"
-        os_label = f"Android ({'Termux ' if is_termux else ''}{arch})"
+        if is_android_apk:
+            os_label = f"Android App ({arch})"
+        else:
+            os_label = f"Android ({'Termux ' if is_termux else ''}{arch})"
     elif sys_name == "windows":
         os_family = "windows"
         os_label = f"Windows {platform.release()} ({arch})"
@@ -277,11 +288,22 @@ def detect_host_device(host: str = "127.0.0.1", port: int = 7860) -> dict[str, A
     is_zipapp = isinstance(loader, zipimport.zipimporter) or (
         hasattr(loader, "archive") and str(getattr(loader, "archive", "")).endswith((".pyz", ".zip"))
     )
-    packaging_mode = "native_executable" if is_frozen else ("universal_pyz" if is_zipapp else "source_script")
+    if is_android_apk:
+        packaging_mode = "android_apk"
+    elif is_frozen:
+        packaging_mode = "native_executable"
+    elif is_zipapp:
+        packaging_mode = "universal_pyz"
+    else:
+        packaging_mode = "source_script"
 
     if os_family == "android":
-        termux_dl = Path.home() / "storage" / "downloads"
-        default_local_dir = str((termux_dl if termux_dl.is_dir() else Path.home()) / "MV_Restore_Deck")
+        env_dl = os.environ.get("MV_RESTORE_ANDROID_DOWNLOADS_DIR", "").strip()
+        if env_dl:
+            default_local_dir = str(Path(env_dl) / "MV_Restore_Deck")
+        else:
+            termux_dl = Path.home() / "storage" / "downloads"
+            default_local_dir = str((termux_dl if termux_dl.is_dir() else Path.home()) / "MV_Restore_Deck")
     else:
         default_local_dir = "./colab_api_output"
 
@@ -293,6 +315,7 @@ def detect_host_device(host: str = "127.0.0.1", port: int = 7860) -> dict[str, A
         "os_label": os_label,
         "arch": arch,
         "is_android": is_android,
+        "is_android_apk": is_android_apk,
         "is_termux": is_termux,
         "is_wsl": is_wsl,
         "is_frozen": is_frozen,

@@ -4,9 +4,32 @@
 
 ---
 
-## 1. Running on Windows, macOS, Linux & Android
+## 1. Native Android App (`.apk` — Zero Termux Required!)
 
-### Build Everything Locally (Zero Pip Dependencies)
+Install **MV Restore Deck** directly on your Android phone or tablet (Android 7.0–16, 64-bit `arm64-v8a` & `x86_64`, 16 KB page-size compliant) with **no Termux, no terminal, and no external Python setup**:
+
+1. Download **`MV_Restore_Deck_Android.apk`** from **GitHub Releases** or from the latest run of **Actions → Build Native Executables & Android APK**.
+2. Tap the APK on your Android device (allow *"Install unknown apps"* if prompted) and launch **MV Restore Deck** from your home screen.
+3. **What's inside the Native APK ([`android_app/`](../android_app/)):**
+   - **Embedded CPython 3.13 (Chaquopy 17.1.0):** Runs all 12 `pipeline/*.py` modules + `pipeline/web_gui.py` natively on-device (single source of truth synced automatically from `pipeline/` and `web_gui/` at Gradle build time).
+   - **Android Foreground Service (`StudioService.kt`):** Keeps the local studio server, Google Colab Public API job monitor, and `AUTO_DISCONNECT` safety net alive even when Chrome is open or your screen locks — with a persistent silent notification and 1-tap **Stop Server** action.
+   - **Automatic Chrome Google OAuth 2.0 PKCE + Deep-Link Return:** Tapping **Start Browser OAuth Sign-In** launches Chrome/system browser via Android `Intent.ACTION_VIEW` (avoiding Google's embedded WebView OAuth block) and automatically bounces back into the app via `mvrestoredeck://oauth-done` once authorized.
+   - **Native System File Picker:** Selecting `client_secret.json` or staging local videos opens Android's native document picker (`ACTION_OPEN_DOCUMENT`), supporting `.json`, `.mkv`, `.mp4`, `.mov`, `.vob`, `.iso`, `.flac`, and `.wav`.
+   - **Theme-Synced System Bars & Hardware Back Handling:** Switching between **Studio Titanium** and **2000s Silver Deck** updates Android's status/navigation bars live; pressing Back closes open modals/sheets before minimizing to background without interrupting active Colab GPU runs.
+
+### Building the Android APK Yourself
+```bash
+# Requires JDK 17+, Android SDK 35, and Python 3.13 on PATH
+cd android_app
+./gradlew :app:assembleDebug
+# Output APK: android_app/app/build/outputs/apk/debug/app-debug.apk
+```
+
+---
+
+## 2. Running on Windows, macOS, Linux & Optional Companion Modes
+
+### Build Desktop Launchers Locally (Zero Pip Dependencies)
 ```bash
 python build_executables.py
 ```
@@ -15,26 +38,27 @@ This creates `dist/` containing:
 - `MV_Restore_Deck_Windows.bat` & `MV_Restore_Deck_Windows_LAN.bat` — Windows double-click launchers.
 - `MV Restore Deck.app/` & `MV_Restore_Deck_macOS.command` — macOS app bundle & script (Apple Silicon & Intel).
 - `mv-restore-deck` & `mv-restore-deck.desktop` — Linux launcher & desktop entry.
-- `MV_Restore_Deck_Android_Termux.sh` & `ANDROID_QUICKSTART.txt` — Android Termux launcher & guide.
+- `MV_Restore_Deck_Android_Termux.sh` & `ANDROID_QUICKSTART.txt` — Optional legacy Termux launcher & guide.
 - `MV_Restore_Deck_v2.2.0_Universal.zip` — All-in-one portable bundle preserving Unix executable permissions.
 
 ### Platform Quickstart
 
 | Platform | Recommended Launch | Notes |
 | :--- | :--- | :--- |
-| **Windows** | Double-click `dist/MV_Restore_Deck_Windows.bat` (or `python colab_api_gui.py`) | Use `MV_Restore_Deck_Windows_LAN.bat` to control from Android/iPad over Wi-Fi. |
+| **Android (Native APK)** | Install `MV_Restore_Deck_Android.apk` from Releases / Actions | **Zero Termux.** Embedded Python 3.13, Foreground Service, native file picker, and Chrome OAuth deep-link return. |
+| **Windows** | Double-click `dist/MV_Restore_Deck_Windows.bat` (or `MV_Restore_Deck_Windows_x64.exe`) | Use `MV_Restore_Deck_Windows_LAN.bat` to control from any phone/iPad over Wi-Fi. |
 | **macOS** | Double-click `dist/MV Restore Deck.app` or `MV_Restore_Deck_macOS.command` | Supports Apple Silicon (`arm64`) and Intel (`x86_64`). Right-click → Open if Gatekeeper prompts on first run. |
 | **Linux** | `./dist/mv_restore_deck.pyz` or `./dist/mv-restore-deck` | Works on Ubuntu, Fedora, Arch, WSL2 (auto-opens Windows browser via `wslview` / `cmd.exe`). |
-| **Android (Direct via Termux)** | Copy `mv_restore_deck.pyz` + `MV_Restore_Deck_Android_Termux.sh` to Downloads and run `bash ~/storage/downloads/MV_Restore_Deck_Android_Termux.sh` | Opens Chrome automatically in **Handheld Phone Deck** layout. Tap Chrome Menu → **Add to Home screen** to install as an app icon. |
-| **Android / iPad (Wi-Fi Companion)** | Run `python dist/mv_restore_deck.pyz --lan` on your PC/Mac, then open the printed `http://192.168.x.x:7860/` URL on your phone | Zero Termux needed; uses full touch-ergonomic Phone/Tablet layout and supports PWA Home Screen install. |
+| **Android / iPad (Wi-Fi Companion)** | Run `python dist/mv_restore_deck.pyz --lan` on your PC/Mac, then open the printed `http://192.168.x.x:7860/` URL on your device | Optional remote-control mode; uses the same Handheld Phone/Tablet touch layout. |
+| **Android (Termux Fallback)** | `bash ~/storage/downloads/MV_Restore_Deck_Android_Termux.sh` | Optional CLI fallback if you prefer running `.pyz` inside Termux. |
 
-### Compiling Zero-Python Native Executables (`.exe` / macOS / Linux ELF)
-If you want a standalone native binary that requires **no Python installation** on the target machine:
+### Compiling Zero-Python Native Desktop Executables (`.exe` / macOS / Linux ELF)
+If you want a standalone native desktop binary that requires **no Python installation** on the target machine:
 ```bash
 pip install pyinstaller
 python build_executables.py --native
 ```
-Or push a version tag (`git tag v2.2.0 && git push origin v2.2.0`) / trigger **Actions → Build Native Executables** in GitHub to automatically build Windows x64 `.exe`, macOS ARM64, macOS x64, Linux x64, and the Universal/Android `.pyz` bundle via [`.github/workflows/build-executables.yml`](../.github/workflows/build-executables.yml).
+Or push a version tag (`git tag v2.2.0 && git push origin v2.2.0`) / trigger **Actions → Build Native Executables & Android APK** in GitHub to automatically build **Native Android `.apk`**, Windows x64 `.exe`, macOS ARM64, macOS x64, Linux x64, and the Universal `.pyz` bundle via [`.github/workflows/build-executables.yml`](../.github/workflows/build-executables.yml).
 
 ---
 

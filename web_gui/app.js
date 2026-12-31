@@ -273,6 +273,11 @@
     if (meta) {
       meta.setAttribute("content", theme === "titanium" ? "#252b33" : "#d9dfe7");
     }
+    if (window.AndroidDeck && typeof window.AndroidDeck.setTheme === "function") {
+      try {
+        window.AndroidDeck.setTheme(theme);
+      } catch (_) {}
+    }
   }
 
   // =========================================================================
@@ -312,11 +317,13 @@
   function applyDeviceContext() {
     const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     const hasTouch = coarse || (navigator.maxTouchPoints || 0) > 0;
+    const isAndroidApk = Boolean(window.AndroidDeck) || deviceState.hostDevice?.packaging_mode === "android_apk";
     const standalone =
+      isAndroidApk ||
       (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
       Boolean(window.navigator.standalone);
 
-    deviceState.clientOs = detectClientOs();
+    deviceState.clientOs = isAndroidApk ? "android" : detectClientOs();
     deviceState.inputMode = coarse || (hasTouch && (window.innerWidth || 1280) <= 1100) ? "touch" : "mouse";
     deviceState.standalone = standalone;
     deviceState.deviceClass =
@@ -337,16 +344,22 @@
     const cls = deviceState.deviceClass.toUpperCase();
     const inp = deviceState.inputMode.toUpperCase();
     const clientOs = deviceState.clientOs.toUpperCase();
-    const pkg =
-      host?.packaging_mode === "native_executable"
-        ? "EXE"
-        : host?.packaging_mode === "universal_pyz"
-        ? "PYZ"
-        : "SRC";
+    const isAndroidApk = Boolean(window.AndroidDeck) || host?.packaging_mode === "android_apk";
+    const pkg = isAndroidApk
+      ? "APK"
+      : host?.packaging_mode === "native_executable"
+      ? "EXE"
+      : host?.packaging_mode === "universal_pyz"
+      ? "PYZ"
+      : "SRC";
 
     const chip = $("hdr-device-chip");
     if (chip) {
-      chip.textContent = deviceState.standalone ? `${cls} · APP` : `${clientOs} · ${cls}`;
+      chip.textContent = isAndroidApk
+        ? `${cls} · APK`
+        : deviceState.standalone
+        ? `${cls} · APP`
+        : `${clientOs} · ${cls}`;
     }
 
     const readout = $("device-readout");
@@ -358,7 +371,8 @@
     const deckInfo = $("deck-device-info");
     if (deckInfo) {
       const hostTag = host ? `${host.os_label} [${pkg}]` : clientOs;
-      deckInfo.textContent = `${hostTag} · ${cls} · ${inp}${deviceState.standalone ? " · PWA" : ""}`;
+      const modeSuffix = isAndroidApk ? " · NATIVE APK" : deviceState.standalone ? " · PWA" : "";
+      deckInfo.textContent = `${hostTag} · ${cls} · ${inp}${modeSuffix}`;
     }
 
     const hint = $("rail-shortcut-hint");
@@ -411,6 +425,24 @@
     $("tools-sheet")?.classList.remove("open");
     $("deck-sheet")?.classList.remove("open");
   }
+
+  window.AndroidDeckHandleBack = function () {
+    const openModal = document.querySelector(".modal-backdrop.open");
+    if (openModal) {
+      openModal.classList.remove("open");
+      return true;
+    }
+    const openSheet = document.querySelector(".mobile-sheet.open");
+    if (openSheet) {
+      closeAllSheets();
+      return true;
+    }
+    if (state.activeView !== "restore") {
+      switchView("restore");
+      return true;
+    }
+    return false;
+  };
 
   function initDeviceAwareness() {
     try {

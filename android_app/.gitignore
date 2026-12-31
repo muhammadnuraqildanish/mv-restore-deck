@@ -1,0 +1,14 @@
+# Gradle & Android build artifacts
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+
+# Auto-synced from ../../pipeline and ../../web_gui at Gradle build time
+app/src/main/python/pipeline/
+app/src/main/python/web_gui/
+app/src/main/python/__pycache__/

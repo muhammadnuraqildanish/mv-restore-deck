@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MV Restore Deck</string>
+    <string name="boot_title">MV RESTORE DECK</string>
+    <string name="boot_subtitle">v2.2.0 · Studio &amp; Colab Public API</string>
+    <string name="boot_status_starting">Booting embedded Python studio engine…</string>
+    <string name="boot_retry">Retry Boot</string>
+    <string name="notif_channel_name">MV Restore Deck Studio</string>
+    <string name="notif_channel_desc">Keeps the local Studio server and Google Colab GPU monitoring active in the background.</string>
+    <string name="notif_title">MV Restore Deck Active</string>
+    <string name="notif_text_starting">Starting local Python Studio server…</string>
+    <string name="notif_action_open">Open Studio</string>
+    <string name="notif_action_stop">Stop Server</string>
+</resources>

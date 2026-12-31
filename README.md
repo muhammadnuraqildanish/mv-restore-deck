@@ -9,7 +9,9 @@
 A modular, device-aware, resume-safe mastering studio for **90s/2000s music video & DVD restoration**, diffusion upscaling, and frame interpolation — engineered for **NVIDIA L4**, **A100 (40GB & 80GB)**, **H100 (80GB)**, and **Google Colab G4 (RTX PRO 6000 Blackwell 96GB)** GPUs, runnable on **Windows, macOS, Linux, Android, and Google Colab**.
 
 Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `MyDrive/upscale/chunks/`):
-1. **Cross-Platform Executables & Device-Aware Web GUI (`v2.2.0` — Windows / macOS / Linux / Android, Zero Extra Pip Dependencies):** Run `python build_executables.py` → launch `dist/mv_restore_deck.pyz` (or double-click OS launchers, or `python colab_api_gui.py`) to open **MV Restore Deck** — a 2000s-inspired modern mastering UI adapting automatically across Ultrawide, Desktop, Tablet, and Android/iOS Phones (with installable PWA & `--lan` Wi-Fi Companion mode).
+1. **Native Android App (`.apk` — Zero Termux!) & Cross-Platform Executables (`v2.2.0` — Windows / macOS / Linux / Android):**
+   - **Android:** Install `MV_Restore_Deck_Android.apk` (built natively in [`android_app/`](android_app/) with embedded CPython 3.13 via Chaquopy + native WebView + Foreground Service + Chrome OAuth return) — no Termux or terminal setup required!
+   - **Desktop:** Run `python build_executables.py` → launch `dist/mv_restore_deck.pyz` (or double-click OS launchers / standalone `.exe`, macOS, Linux binaries, or `python colab_api_gui.py`) to open **MV Restore Deck** — a 2000s-inspired modern mastering UI adapting automatically across Ultrawide, Desktop, Tablet, and Handheld Phone.
 2. **Headless Google Colab Public API CLI (`v2.2.0`):** Run from your terminal using `python -m pipeline.colab_api` (or `python colab_api_run.py` or `mv_restore_deck.pyz cli ...`) with **server-side GPU queue waiting (`operations:wait`)**, **automatic GPU fallback ladders (`G4,A100,L4,T4`)**, **Google Drive REST API mode**, and **Local PC upload/download mode**.
 3. **Colab Browser Notebook:** Open [`combo_b_video_pipeline.ipynb`](combo_b_video_pipeline.ipynb) directly in Google Colab — all **12** modular `pipeline/*.py` source files are bundled inside Cell 1 and unpacked automatically into `/content/video_pipeline/pipeline/`.
 
@@ -17,7 +19,7 @@ Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `
 
 | Guide | What It Covers |
 | :--- | :--- |
-| [**Web GUI, Executables & Android Guide**](docs/WEB_GUI_AND_EXECUTABLES.md) | Universal `.pyz`, Windows/macOS/Linux/Android launchers, PWA install, `--lan` Wi-Fi mode, PyInstaller native builds, and all 8 Studio modules |
+| [**Web GUI, Executables & Native Android APK Guide**](docs/WEB_GUI_AND_EXECUTABLES.md) | Native Android `.apk` (zero Termux), universal `.pyz`, Windows/macOS/Linux launchers, `--lan` Wi-Fi Companion mode, PyInstaller native builds, and all 8 Studio modules |
 | [**Colab Public API Setup Guide**](docs/COLAB_API_SETUP.md) | 3-step GCP OAuth 2.0 PKCE & `gcloud` ADC setup, Drive vs Local storage modes, GPU fallback ladders, `attach`, and safe auto-disconnect |
 | [**90s/2000s MV & DVD Restoration Workflow**](docs/RESTORATION_WORKFLOW.md) | Step-by-step mastering order: DVD ripping, solving `720×480` IVTC/SAR, VHS/MTV cleanup, FlashVSR+ vs SeedVR2, 35mm grain, and studio FLAC FFT sync |
 | [**Multi-GPU Auto-Tuning & Guardrails**](docs/GPU_TUNING_GUIDE.md) | Full tuning table for G4 (96GB), H100 (80GB), A100 (80GB/40GB), L4 (24GB + RAM OOM guardrail), and T4 + preset matrix |
@@ -31,8 +33,9 @@ Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `
 
 ## Highlights
 
+- **Native Android App (`android_app/` -> `MV_Restore_Deck_Android.apk`, Zero Termux):** Standalone installable Android `.apk` (Android 7.0–16, 64-bit `arm64-v8a` + `x86_64`, 16 KB page-aligned) embedding CPython 3.13 via Chaquopy inside an Android Foreground Service, full-screen WebView with native system file picker (`.json`, `.mkv`, `.mp4`, etc.), automatic Chrome OAuth 2.0 PKCE sign-in with deep-link return (`mvrestoredeck://oauth-done`), and theme-synced status bar.
 - **Local Browser Studio Web GUI (`pipeline/web_gui.py` + `web_gui/`, Zero Dependencies):** Launch with `python colab_api_gui.py` (or `python -m pipeline.web_gui --port 7860`). Runs on Python's standard library (`127.0.0.1:7860`) with zero Flask/Node/pip installs, exposing every feature: 1-click Mastering Presets, live resolution & GPU VRAM/RAM guardrail simulator, synced CLI command generator, Drive + Local PC file browser with drag-and-drop upload, all 5 pre/post tools (DVD Ripper, 720×480 Source Fix, MV Cleanup & QC, Audio Studio, Before/After Compare), live streaming VFD job console with detached job re-attach, checkpoint cleaner, OAuth 2.0 PKCE login, and 1-click **Stop All GPUs** safety switch.
-- **Official Google Colab Public API Runner (`colab_api.py`, Windows / macOS / Linux):** Uses `colaboratory.googleapis.com/v1beta` with Python stdlib only (no WSL, no `google-colab-cli`, no pip installs needed). Keeps allocation requests alive in Google's server-side `operations:wait` queue, falls back across your GPU priority ladder (`G4 -> A100 -> L4 -> H100 -> T4`), reuses active runtimes, auto-refreshes ~1-hour proxy tokens on multi-hour 4K runs, supports `attach` after terminal disconnects, and deletes the runtime (`DELETE /v1beta/{runtime}`) only after verifying final output persistence.
+- **Official Google Colab Public API Runner (`colab_api.py`, Windows / macOS / Linux / Android):** Uses `colaboratory.googleapis.com/v1beta` with Python stdlib only (no WSL, no `google-colab-cli`, no pip installs needed). Keeps allocation requests alive in Google's server-side `operations:wait` queue, falls back across your GPU priority ladder (`G4 -> A100 -> L4 -> H100 -> T4`), reuses active runtimes, auto-refreshes ~1-hour proxy tokens on multi-hour 4K runs, supports `attach` after terminal disconnects, and deletes the runtime (`DELETE /v1beta/{runtime}`) only after verifying final output persistence.
 - **Multi-GPU Auto-Tuning:** Detects **L4**, **A100 40GB**, **A100 80GB**, **H100 (80GB Hopper `sm_90`)**, **Colab G4 (SM 12.0 Blackwell 96GB)**, and **T4** automatically, configuring VRAM/RAM offloading, batch sizes, VAE tiling, and safety guardrails (including preventing the L4 53 GiB RAM OOM crash on FlashVSR+ 4K `base`).
 - **Dual Stage 2 Diffusion Upscalers:** Switch cleanly between **FlashVSR+** (`turbo`, `base`, `v1` with Triton block-sparse attention & automatic SDPA fallback) and **SeedVR2** (3B / 7B / 7B Sharp in full **FP16** for A100/H100/G4, **FP8 mixed** & **GGUF** for L4/T4, with automatic BlockSwap, tiled/untiled VAE, and OOM fallback).
 - **Dual Stage 3 Frame Interpolators:** Choose **GIMM-VFI-R-P** (with all verified CuPy 13+ / CUDA 13 / Python 3.13 / zero-flow NaN patches), **Practical-RIFE v4.25**, or skip interpolation (`INTERP_MULTI = 1`) to keep native cadence.
@@ -44,34 +47,33 @@ Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `
 
 ---
 
-## Cross-Platform Executables & Device-Aware Web GUI (`MV Restore Deck`, v2.2.0)
+## Native Android APK & Cross-Platform Executables (`MV Restore Deck`, v2.2.0)
 
-Run **MV Restore Deck** as a standalone executable on **Windows, macOS, Linux, or Android** — automatically adapting its layout, touch targets, navigation dock, and OS folder shortcuts across **Ultrawide, Desktop, Tablet, and Handheld Phone** (plus installable Home Screen **PWA** support):
+Run **MV Restore Deck** natively on **Android (`.apk`), Windows, macOS, or Linux** — automatically adapting its layout, touch targets, navigation dock, and OS folder shortcuts across **Ultrawide, Desktop, Tablet, and Handheld Phone**:
 
 ```bash
-# Build the universal single-file executable + Windows/macOS/Linux/Android launchers (zero pip deps)
+# Build the universal single-file desktop executable + OS launchers (zero pip deps)
 python build_executables.py
 
-# Launch directly from the single-file executable (Windows / macOS / Linux / Android Termux)
-./dist/mv_restore_deck.pyz              # macOS / Linux / Android
+# Launch directly from the single-file executable (Windows / macOS / Linux)
+./dist/mv_restore_deck.pyz              # macOS / Linux
 python dist/mv_restore_deck.pyz         # Windows (or double-click dist/MV_Restore_Deck_Windows.bat)
 
-# LAN / Android Companion Mode (control from your Android phone or tablet over Wi-Fi)
+# LAN Companion Mode (control your PC/Mac studio from any phone/tablet over Wi-Fi)
 python dist/mv_restore_deck.pyz --lan
 
-# Optional: compile a zero-Python native binary (.exe / .app / ELF) on your OS via PyInstaller
+# Optional: compile a zero-Python native desktop binary (.exe / macOS / Linux ELF) via PyInstaller
 python build_executables.py --native
 
-# Or run straight from source
-python colab_api_gui.py
-python -m pipeline.web_gui --port 7860 --no-browser
+# Optional: build the native Android APK locally (requires JDK 17+, Android SDK 35, Python 3.13)
+cd android_app && ./gradlew :app:assembleDebug
 ```
 
-- **Windows:** Double-click `dist/MV_Restore_Deck_Windows.bat` (or `MV_Restore_Deck_Windows_LAN.bat`).
-- **macOS (Apple Silicon & Intel):** Double-click `dist/MV Restore Deck.app` or `dist/MV_Restore_Deck_macOS.command`.
-- **Linux:** Run `./dist/mv_restore_deck.pyz` or `./dist/mv-restore-deck`.
-- **Android:** Run `dist/MV_Restore_Deck_Android_Termux.sh` directly in Termux (opens Chrome automatically in Handheld Phone Deck mode with bottom hardware dock & live VFD mini-bar), OR launch `--lan` on a PC/Mac and open the printed Wi-Fi URL on Android Chrome → **Add to Home screen** to install as an app icon.
-- **GitHub Actions CI:** [`.github/workflows/build-executables.yml`](.github/workflows/build-executables.yml) builds standalone zero-Python executables for Windows x64, macOS ARM64/x64, Linux x64, and Universal/Android `.pyz`.
+- **Android (Native `.apk` — Recommended, Zero Termux):** Download `MV_Restore_Deck_Android.apk` from **GitHub Actions → Build Native Executables & Android APK** (or **GitHub Releases**) and tap to install. Runs CPython 3.13 + the full Handheld Phone/Tablet Studio natively with background Foreground Service protection, system file picker, and automatic Chrome Google OAuth return. *(Wi-Fi `--lan` Companion and Termux remain optional alternatives.)*
+- **Windows:** Double-click `dist/MV_Restore_Deck_Windows.bat` (or download standalone `MV_Restore_Deck_Windows_x64.exe`).
+- **macOS (Apple Silicon & Intel):** Double-click `dist/MV Restore Deck.app` / `dist/MV_Restore_Deck_macOS.command` (or download standalone `MV_Restore_Deck_macOS_arm64` / `x64`).
+- **Linux:** Run `./dist/mv_restore_deck.pyz`, `./dist/mv-restore-deck`, or download standalone `MV_Restore_Deck_Linux_x64`.
+- **GitHub Actions CI:** [`.github/workflows/build-executables.yml`](.github/workflows/build-executables.yml) automatically builds and verifies **Native Android `.apk`**, **Windows x64 `.exe`**, **macOS ARM64**, **macOS x64**, **Linux x64**, and the **Universal `.pyz` bundle**.
 
 ---
 

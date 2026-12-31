@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MVRestoreDeck" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/titanium_bg</item>
+        <item name="android:statusBarColor">@color/titanium_bar</item>
+        <item name="android:navigationBarColor">@color/titanium_bg</item>
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorAccent">@color/vfd_cyan</item>
+    </style>
+</resources>
