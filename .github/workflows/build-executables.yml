@@ -152,8 +152,9 @@ jobs:
           cp release_assets/MV_Restore_Deck_Windows_x64/MV_Restore_Deck_Windows_x64.zip out_release/
           cp release_assets/MV_Restore_Deck_macOS/MV_Restore_Deck_macOS.app.zip out_release/
           cp release_assets/MV_Restore_Deck_Linux_x64/MV_Restore_Deck_Linux_x64.tar.gz out_release/
-          cp release_assets/MV_Restore_Deck_CLI_And_Notebook/mv_restore_deck.pyz out_release/
+          cp release_assets/MV_Restore_Deck_CLI_And_Notebook/dist/mv_restore_deck.pyz out_release/
           cp release_assets/MV_Restore_Deck_CLI_And_Notebook/combo_b_video_pipeline.ipynb out_release/
+          ls -lh out_release/
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
