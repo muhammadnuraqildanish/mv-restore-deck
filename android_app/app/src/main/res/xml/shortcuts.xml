@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_restore"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_restore"
+        android:shortcutShortLabel="@string/shortcut_restore_short"
+        android:shortcutLongLabel="@string/shortcut_restore_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mvrestoredeck://view/restore"
+            android:targetClass="io.mvrestore.deck.MainActivity"
+            android:targetPackage="io.mvrestore.deck" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_jobs"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_jobs"
+        android:shortcutShortLabel="@string/shortcut_jobs_short"
+        android:shortcutLongLabel="@string/shortcut_jobs_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mvrestoredeck://view/jobs"
+            android:targetClass="io.mvrestore.deck.MainActivity"
+            android:targetPackage="io.mvrestore.deck" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_colab"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_colab"
+        android:shortcutShortLabel="@string/shortcut_colab_short"
+        android:shortcutLongLabel="@string/shortcut_colab_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mvrestoredeck://view/colab"
+            android:targetClass="io.mvrestore.deck.MainActivity"
+            android:targetPackage="io.mvrestore.deck" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_stop"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_stop"
+        android:shortcutShortLabel="@string/shortcut_stop_short"
+        android:shortcutLongLabel="@string/shortcut_stop_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mvrestoredeck://action/stop"
+            android:targetClass="io.mvrestore.deck.MainActivity"
+            android:targetPackage="io.mvrestore.deck" />
+    </shortcut>
+</shortcuts>

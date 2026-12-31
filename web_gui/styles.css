@@ -1882,3 +1882,80 @@ input[type="file"].input::file-selector-button:hover {
   box-shadow: 0 0 5px rgba(92, 196, 217, 0.65);
 }
 
+/* =========================================================================
+   Native Android APK — Material Design 3 Motion & Tactile Physics
+   Strictly scoped to html[data-android-apk="true"]: preserves 100% of our
+   2000s Titanium & Silver Deck visual design while adding M3 Emphasized
+   Decelerate shared-axis transitions and spring tactile press feedback.
+   ========================================================================= */
+
+@keyframes m3ViewEnter {
+  from {
+    opacity: 0.2;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes m3SheetSpring {
+  from {
+    opacity: 0.4;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+html[data-android-apk="true"] * {
+  -webkit-tap-highlight-color: rgba(94, 234, 212, 0.14);
+}
+
+html[data-android-apk="true"] .view-panel.active {
+  animation: m3ViewEnter 260ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+html[data-android-apk="true"] .modal-backdrop.open .modal-dialog {
+  animation: m3SheetSpring 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-android-apk="true"] .btn,
+html[data-android-apk="true"] .preset-pad,
+html[data-android-apk="true"] .seg-btn,
+html[data-android-apk="true"] .dock-btn,
+html[data-android-apk="true"] .job-item,
+html[data-android-apk="true"] .mini-vfd-readout {
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    filter 140ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html[data-android-apk="true"] .btn:active,
+html[data-android-apk="true"] .preset-pad:active,
+html[data-android-apk="true"] .seg-btn:active,
+html[data-android-apk="true"] .dock-btn:active,
+html[data-android-apk="true"] .job-item:active,
+html[data-android-apk="true"] .mini-vfd-readout:active {
+  transform: scale(0.972);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-android-apk="true"] .view-panel.active,
+  html[data-android-apk="true"] .modal-backdrop.open .modal-dialog {
+    animation: none;
+  }
+  html[data-android-apk="true"] .btn:active,
+  html[data-android-apk="true"] .preset-pad:active,
+  html[data-android-apk="true"] .seg-btn:active,
+  html[data-android-apk="true"] .dock-btn:active,
+  html[data-android-apk="true"] .job-item:active,
+  html[data-android-apk="true"] .mini-vfd-readout:active {
+    transform: none;
+  }
+}
+
+

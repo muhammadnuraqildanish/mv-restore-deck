@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -15,6 +16,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.chaquo.python.Python
@@ -24,13 +27,46 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 
 /**
- * Bridge object passed into embedded Python so OAuth 2.0 PKCE and external
- * links launch directly in Android's system browser (Chrome / Custom Tabs).
+ * Bridge object passed into embedded Python so OAuth 2.0 PKCE and external links
+ * launch inside a Material 3 themed Chrome Custom Tab (styled to match Titanium
+ * or Silver Deck), falling back safely to the system default browser.
  */
 class AndroidUrlBridge(private val appContext: Context) {
     fun openExternalUrl(url: String): Boolean {
+        val uri = try {
+            Uri.parse(url)
+        } catch (exc: Exception) {
+            Log.e("MVRestoreDeck", "Malformed URL: $url", exc)
+            return false
+        }
+
+        val isSilver = StudioService.currentTheme.equals("silver", ignoreCase = true)
+        val toolbarColor = Color.parseColor(if (isSilver) "#D9DFE7" else "#252B33")
+        val navColor = Color.parseColor(if (isSilver) "#E6EBF1" else "#1C2128")
+
+        try {
+            val colorScheme = CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(toolbarColor)
+                .setNavigationBarColor(navColor)
+                .build()
+            val customTabs = CustomTabsIntent.Builder()
+                .setDefaultColorSchemeParams(colorScheme)
+                .setColorScheme(
+                    if (isSilver) CustomTabsIntent.COLOR_SCHEME_LIGHT
+                    else CustomTabsIntent.COLOR_SCHEME_DARK
+                )
+                .setShowTitle(true)
+                .setUrlBarHidingEnabled(true)
+                .build()
+            customTabs.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            customTabs.launchUrl(appContext, uri)
+            return true
+        } catch (exc: Exception) {
+            Log.w("MVRestoreDeck", "Custom Tabs unavailable, falling back to ACTION_VIEW", exc)
+        }
+
         return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             appContext.startActivity(intent)
@@ -45,10 +81,9 @@ class AndroidUrlBridge(private val appContext: Context) {
 /**
  * Foreground Service hosting the embedded CPython MV Restore Deck studio server.
  *
- * Keeping the server in a foreground service guarantees that Google OAuth
- * loopback callbacks and long-running Google Colab Public API job monitors
- * (plus auto-disconnect safety nets) stay alive while Chrome is in front or
- * when the phone screen locks.
+ * Keeps Google OAuth loopback callbacks, active Google Colab Public API monitors,
+ * live notification progress bars, and AUTO_DISCONNECT safety nets alive while
+ * Chrome Custom Tabs are open or when the device screen locks.
  */
 class StudioService : Service() {
 
@@ -67,6 +102,12 @@ class StudioService : Service() {
         var startupError: String? = null
             private set
 
+        @Volatile
+        var currentTheme: String = "titanium"
+
+        @Volatile
+        private var activeInstance: StudioService? = null
+
         private val mainHandler = Handler(Looper.getMainLooper())
         private val listeners = CopyOnWriteArraySet<(String?, String?) -> Unit>()
         private val executor = Executors.newSingleThreadExecutor()
@@ -84,6 +125,30 @@ class StudioService : Service() {
             listeners.remove(listener)
         }
 
+        fun updateJobNotification(
+            title: String,
+            detail: String,
+            running: Boolean,
+            chunks: Int,
+        ) {
+            val svc = activeInstance ?: return
+            mainHandler.post {
+                val safeTitle = title.ifBlank { svc.getString(R.string.notif_title) }
+                val safeDetail = when {
+                    detail.isNotBlank() -> detail
+                    running && chunks > 0 -> "Processing on Colab GPU · $chunks chunk(s) verified"
+                    running -> "Colab GPU job running…"
+                    else -> currentUrl?.let { "Studio ready · $it" }
+                        ?: svc.getString(R.string.notif_text_starting)
+                }
+                svc.updateNotification(
+                    title = safeTitle,
+                    statusText = safeDetail,
+                    showProgress = running,
+                )
+            }
+        }
+
         private fun notifyListeners(url: String?, error: String?) {
             mainHandler.post {
                 for (listener in listeners) {
@@ -97,7 +162,15 @@ class StudioService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         ensureNotificationChannel()
+    }
+
+    override fun onDestroy() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -108,7 +181,13 @@ class StudioService : Service() {
 
         val initialText = currentUrl?.let { "Studio ready · $it" }
             ?: getString(R.string.notif_text_starting)
-        startForegroundCompat(buildNotification(initialText))
+        startForegroundCompat(
+            buildNotification(
+                title = getString(R.string.notif_title),
+                statusText = initialText,
+                showProgress = currentUrl == null,
+            )
+        )
 
         if (currentUrl == null) {
             startupError = null
@@ -145,13 +224,21 @@ class StudioService : Service() {
 
             currentUrl = url
             startupError = null
-            updateNotification("Studio ready · $url")
+            updateNotification(
+                title = getString(R.string.notif_title),
+                statusText = "Studio ready · $url",
+                showProgress = false,
+            )
             notifyListeners(url, null)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to boot embedded Python studio", t)
             currentUrl = null
             startupError = t.message ?: t.toString()
-            updateNotification("Boot error — tap to retry")
+            updateNotification(
+                title = getString(R.string.notif_title),
+                statusText = "Boot error — tap to retry",
+                showProgress = false,
+            )
             notifyListeners(null, startupError)
         }
     }
@@ -191,7 +278,11 @@ class StudioService : Service() {
         }
     }
 
-    private fun buildNotification(statusText: String): Notification {
+    private fun buildNotification(
+        title: String,
+        statusText: String,
+        showProgress: Boolean,
+    ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -203,17 +294,26 @@ class StudioService : Service() {
         }
         val stopPending = PendingIntent.getService(this, 101, stopIntent, pendingFlags)
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_deck)
-            .setContentTitle(getString(R.string.notif_title))
+            .setColor(Color.parseColor("#5EEAD4"))
+            .setContentTitle(title)
             .setContentText(statusText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(statusText))
             .setOngoing(true)
             .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openPending)
             .addAction(0, getString(R.string.notif_action_open), openPending)
             .addAction(0, getString(R.string.notif_action_stop), stopPending)
-            .build()
+
+        if (showProgress) {
+            builder.setProgress(0, 0, true)
+        } else {
+            builder.setProgress(0, 0, false)
+        }
+        return builder.build()
     }
 
     private fun startForegroundCompat(notification: Notification) {
@@ -225,8 +325,8 @@ class StudioService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
-    private fun updateNotification(statusText: String) {
+    private fun updateNotification(title: String, statusText: String, showProgress: Boolean) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        nm?.notify(NOTIFICATION_ID, buildNotification(statusText))
+        nm?.notify(NOTIFICATION_ID, buildNotification(title, statusText, showProgress))
     }
 }

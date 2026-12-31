@@ -11,11 +11,14 @@ Install **MV Restore Deck** directly on your Android phone or tablet (Android 7.
 1. Download **`MV_Restore_Deck_Android.apk`** from **GitHub Releases** or from the latest run of **Actions → Build Native Executables & Android APK**.
 2. Tap the APK on your Android device (allow *"Install unknown apps"* if prompted) and launch **MV Restore Deck** from your home screen.
 3. **What's inside the Native APK ([`android_app/`](../android_app/)):**
-   - **Embedded CPython 3.13 (Chaquopy 17.1.0):** Runs all 12 `pipeline/*.py` modules + `pipeline/web_gui.py` natively on-device (single source of truth synced automatically from `pipeline/` and `web_gui/` at Gradle build time).
-   - **Android Foreground Service (`StudioService.kt`):** Keeps the local studio server, Google Colab Public API job monitor, and `AUTO_DISCONNECT` safety net alive even when Chrome is open or your screen locks — with a persistent silent notification and 1-tap **Stop Server** action.
-   - **Automatic Chrome Google OAuth 2.0 PKCE + Deep-Link Return:** Tapping **Start Browser OAuth Sign-In** launches Chrome/system browser via Android `Intent.ACTION_VIEW` (avoiding Google's embedded WebView OAuth block) and automatically bounces back into the app via `mvrestoredeck://oauth-done` once authorized.
-   - **Native System File Picker:** Selecting `client_secret.json` or staging local videos opens Android's native document picker (`ACTION_OPEN_DOCUMENT`), supporting `.json`, `.mkv`, `.mp4`, `.mov`, `.vob`, `.iso`, `.flac`, and `.wav`.
-   - **Theme-Synced System Bars & Hardware Back Handling:** Switching between **Studio Titanium** and **2000s Silver Deck** updates Android's status/navigation bars live; pressing Back closes open modals/sheets before minimizing to background without interrupting active Colab GPU runs.
+   - **Material Design 3 Native Platform Layer (Preserving 100% of our 2000s Titanium & Silver Deck UI):**
+     - **Android 12–16 SplashScreen API & Spring Physics (`androidx.core:core-splashscreen`, `SpringAnimation`):** Smooth bouncy spring handoff into a Material 3 `MaterialCardView` + `LinearProgressIndicator` boot card and emphasized reveal of the Studio Deck.
+     - **Android 14–16 Predictive Back Gestures:** Live thumb-driven scale & edge-shift physics (`handleOnBackProgressed`) with spring bounce-back on cancel and layered modal/sheet/tab closing on commit.
+     - **Chrome Custom Tabs (`CustomTabsIntent`) for Google OAuth & Docs:** Slides in tinted to match Titanium (`#252B33`) or Silver Deck (`#D9DFE7`) and automatically bounces back into the app via `mvrestoredeck://oauth-done`.
+     - **Native Material 3 Modal Bottom Sheet (`Android Material 3 Controls`), Snackbars, Alert Dialogs & Sharesheet:** Drag-handle bottom sheet with `MaterialSwitch` toggles for **Native Haptic Feedback**, **Keep Screen Awake**, and optional **Material You Dynamic Accent** on native dialogs (OFF by default so our 2000s palette stays untouched), plus swipe-to-dismiss M3 Snackbars, Material 3 confirmation dialogs, and native Android CLI sharing.
+     - **Launcher App Shortcuts & Live Progress Foreground Notification:** Long-press the home-screen icon to jump directly to *Restore*, *Live Jobs*, *Colab GPU*, or *Stop Server*, while active Colab runs stream a live Material progress bar right inside Android's persistent notification.
+     - **Android-Only M3 Motion Physics:** Strictly scoped `html[data-android-apk="true"]` Emphasized Decelerate view transitions, spring sheet entrances, tactile press physics, and native Android haptics — zero change to our 2000s visual aesthetic!
+   - **Embedded CPython 3.13 (Chaquopy 17.1.0):** Runs all 12 `pipeline/*.py` modules + `pipeline/web_gui.py` natively on-device (single source of truth synced automatically from `pipeline/` and `web_gui/` at Gradle build time) with Android's native system file picker (`ACTION_OPEN_DOCUMENT`).
 
 ### Building the Android APK Yourself
 ```bash

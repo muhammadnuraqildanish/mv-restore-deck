@@ -3,12 +3,39 @@
     <string name="app_name">MV Restore Deck</string>
     <string name="boot_title">MV RESTORE DECK</string>
     <string name="boot_subtitle">v2.2.0 · Studio &amp; Colab Public API</string>
-    <string name="boot_status_starting">Booting embedded Python studio engine…</string>
+    <string name="boot_status_starting">Booting embedded Python 3.13 studio engine…</string>
     <string name="boot_retry">Retry Boot</string>
+
     <string name="notif_channel_name">MV Restore Deck Studio</string>
     <string name="notif_channel_desc">Keeps the local Studio server and Google Colab GPU monitoring active in the background.</string>
     <string name="notif_title">MV Restore Deck Active</string>
     <string name="notif_text_starting">Starting local Python Studio server…</string>
     <string name="notif_action_open">Open Studio</string>
     <string name="notif_action_stop">Stop Server</string>
+
+    <!-- Launcher App Shortcuts -->
+    <string name="shortcut_restore_short">Restore</string>
+    <string name="shortcut_restore_long">Restore &amp; Upscale Workbench</string>
+    <string name="shortcut_jobs_short">Live Jobs</string>
+    <string name="shortcut_jobs_long">Live Jobs &amp; Checkpoints</string>
+    <string name="shortcut_colab_short">Colab GPU</string>
+    <string name="shortcut_colab_long">Colab API &amp; Runtimes</string>
+    <string name="shortcut_stop_short">Stop Server</string>
+    <string name="shortcut_stop_long">Stop Background Studio Server</string>
+
+    <!-- Native Material 3 Controls Sheet -->
+    <string name="sheet_title">Android Deck Controls</string>
+    <string name="sheet_subtitle">Native Material 3 · Embedded Python 3.13</string>
+    <string name="sheet_server_label">LOCAL LOOPBACK ENGINE</string>
+    <string name="sheet_copy_url">Copy URL</string>
+    <string name="sheet_haptics_title">Haptic Tactile Feedback</string>
+    <string name="sheet_haptics_desc">Crisp native Android vibration ticks on deck controls</string>
+    <string name="sheet_awake_title">Keep Screen Awake</string>
+    <string name="sheet_awake_desc">Prevent sleep while monitoring live Colab GPU renders</string>
+    <string name="sheet_dynamic_title">Material You Native Accent</string>
+    <string name="sheet_dynamic_desc">Tint native Android dialogs &amp; progress with wallpaper color (keeps 2000s deck untouched)</string>
+    <string name="sheet_reload">Reload Studio</string>
+    <string name="sheet_stop_exit">Stop Server &amp; Exit</string>
+    <string name="confirm_stop_title">Stop Studio Server?</string>
+    <string name="confirm_stop_msg">This stops the embedded Python server on this device. Active Google Colab GPUs will remain running unless stopped first.</string>
 </resources>

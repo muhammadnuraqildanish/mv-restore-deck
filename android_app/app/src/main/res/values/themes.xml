@@ -1,10 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MVRestoreDeck" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!-- Official Android 12+ Material SplashScreen theme handing off cleanly to Material 3 -->
+    <style name="Theme.MVRestoreDeck.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/titanium_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.MVRestoreDeck</item>
+    </style>
+
+    <!-- Material Design 3 theme honoring MV Restore Deck's exact Studio Titanium palette -->
+    <style name="Theme.MVRestoreDeck" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@color/titanium_bg</item>
-        <item name="android:statusBarColor">@color/titanium_bar</item>
-        <item name="android:navigationBarColor">@color/titanium_bg</item>
-        <item name="colorPrimary">@color/accent_blue</item>
-        <item name="colorAccent">@color/vfd_cyan</item>
+        <item name="colorPrimary">@color/vfd_cyan</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorPrimaryContainer">@color/titanium_panel</item>
+        <item name="colorOnPrimaryContainer">@color/vfd_cyan</item>
+        <item name="colorSecondary">@color/accent_blue</item>
+        <item name="colorOnSecondary">@color/titanium_text</item>
+        <item name="colorSurface">@color/titanium_bar</item>
+        <item name="colorOnSurface">@color/titanium_text</item>
+        <item name="colorSurfaceVariant">@color/titanium_panel</item>
+        <item name="colorOnSurfaceVariant">@color/titanium_muted</item>
+        <item name="colorOutline">@color/titanium_outline</item>
+        <item name="colorError">@color/accent_red</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MVRestoreDeck.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.MVRestoreDeck.BottomSheetDialog</item>
+    </style>
+
+    <style name="ThemeOverlay.MVRestoreDeck.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/titanium_bar</item>
+        <item name="colorSurfaceContainerHigh">@color/titanium_bar</item>
+        <item name="colorOnSurface">@color/titanium_text</item>
+        <item name="colorOnSurfaceVariant">@color/titanium_muted</item>
+        <item name="colorPrimary">@color/vfd_cyan</item>
+    </style>
+
+    <style name="ThemeOverlay.MVRestoreDeck.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.MVRestoreDeck.BottomSheet</item>
+    </style>
+
+    <style name="Widget.MVRestoreDeck.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.MVRestoreDeck.SheetTop</item>
+    </style>
+
+    <style name="ShapeAppearance.MVRestoreDeck.SheetTop" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 </resources>

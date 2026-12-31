@@ -164,7 +164,24 @@
       .replaceAll("'", "&#39;");
   }
 
+  function androidHaptic(kind = "tap") {
+    if (window.AndroidDeck && typeof window.AndroidDeck.haptic === "function") {
+      try {
+        window.AndroidDeck.haptic(kind);
+      } catch (_) {}
+    }
+  }
+
   function toast(message, kind = "info") {
+    if (window.AndroidDeck && typeof window.AndroidDeck.showSnackbar === "function") {
+      try {
+        if (kind === "ok") androidHaptic("confirm");
+        else if (kind === "err") androidHaptic("reject");
+        else if (kind === "warn") androidHaptic("tick");
+        window.AndroidDeck.showSnackbar(String(message ?? ""), String(kind || "info"));
+        return;
+      } catch (_) {}
+    }
     const tray = $("toast-tray");
     if (!tray) return;
     const el = document.createElement("div");
@@ -334,6 +351,16 @@
     root.dataset.input = deviceState.inputMode;
     root.dataset.clientOs = deviceState.clientOs;
     root.dataset.standalone = standalone ? "true" : "false";
+    root.dataset.androidApk = isAndroidApk ? "true" : "false";
+
+    if (window.AndroidDeck) {
+      if (typeof window.AndroidDeck.openNativeControls === "function") {
+        $("btn-deck-android-controls")?.classList.remove("hidden");
+      }
+      if (typeof window.AndroidDeck.shareText === "function") {
+        $("btn-share-cli")?.classList.remove("hidden");
+      }
+    }
 
     renderDeviceReadouts();
     syncMobileChrome();
@@ -444,6 +471,41 @@
     return false;
   };
 
+  window.AndroidDeckNavigate = function (viewName) {
+    const allowed = new Set(["restore", "jobs", "dvd", "source", "mv", "audio", "compare", "colab"]);
+    if (allowed.has(viewName)) {
+      closeAllSheets();
+      switchView(viewName);
+      androidHaptic("tick");
+    }
+  };
+
+  function initAndroidNativeWiring() {
+    if (!window.AndroidDeck) return;
+    $("btn-deck-android-controls")?.addEventListener("click", () => {
+      closeAllSheets();
+      window.AndroidDeck.openNativeControls?.();
+    });
+    // Delegated crisp native Android haptics on tactile deck controls
+    document.addEventListener("click", (e) => {
+      const target = e.target?.closest?.(".btn, .preset-pad, .seg-btn, .dock-btn, .nav-btn, .job-item");
+      if (!target) return;
+      if (target.classList.contains("btn-rec") || target.classList.contains("btn-danger")) {
+        androidHaptic("heavy");
+      } else if (target.classList.contains("dock-btn") || target.classList.contains("seg-btn")) {
+        androidHaptic("tick");
+      } else {
+        androidHaptic("tap");
+      }
+    });
+    document.addEventListener("change", (e) => {
+      const el = e.target;
+      if (el && (el.type === "checkbox" || el.tagName === "SELECT")) {
+        androidHaptic("tick");
+      }
+    });
+  }
+
   function initDeviceAwareness() {
     try {
       const saved = localStorage.getItem("mv_restore_layout");
@@ -551,6 +613,7 @@
     });
 
     applyDeviceContext();
+    initAndroidNativeWiring();
     initPwa();
   }
 
@@ -982,6 +1045,13 @@
         toast("Could not access clipboard — copy directly from the CLI box.", "warn");
       }
     });
+
+    $("btn-share-cli")?.addEventListener("click", () => {
+      const cmd = $("r-cli-preview")?.textContent || "";
+      if (cmd && window.AndroidDeck?.shareText) {
+        window.AndroidDeck.shareText("MV Restore Deck CLI Command", cmd);
+      }
+    });
   }
 
   // =========================================================================
@@ -1234,7 +1304,26 @@
           ? "led on-red"
           : "led on-amber";
 
-      if (data.state === "succeeded" || data.state === "failed" || data.state === "cancelled") {
+      const isDone = data.state === "succeeded" || data.state === "failed" || data.state === "cancelled";
+      if (window.AndroidDeck && typeof window.AndroidDeck.updateJobNotification === "function") {
+        try {
+          const gpuTag = data.accelerator ? `GPU: ${data.accelerator}` : "Colab API";
+          const chunks = Number(data.completed_chunks || 0);
+          const detail = isDone
+            ? `${data.state.toUpperCase()} · ${gpuTag}${chunks > 0 ? ` · ${chunks} chunks` : ""}`
+            : `${data.state.toUpperCase()} · ${gpuTag}${chunks > 0 ? ` · ${chunks} chunks verified` : ""}`;
+          window.AndroidDeck.updateJobNotification(
+            String(data.title || "MV Restore Deck"),
+            detail,
+            !isDone,
+            chunks,
+          );
+        } catch (_) {}
+      }
+
+      if (isDone) {
+        if (data.state === "succeeded") androidHaptic("confirm");
+        else if (data.state === "failed") androidHaptic("reject");
         clearInterval(state.jobPollTimer);
         state.jobPollTimer = null;
         refreshJobsList();

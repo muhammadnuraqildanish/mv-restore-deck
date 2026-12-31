@@ -3532,7 +3532,9 @@ class TestWebGuiV22(unittest.TestCase):
             android_root / "app" / "src" / "main" / "java" / "io" / "mvrestore" / "deck" / "StudioService.kt",
             android_root / "app" / "src" / "main" / "java" / "io" / "mvrestore" / "deck" / "MainActivity.kt",
             android_root / "app" / "src" / "main" / "res" / "xml" / "network_security_config.xml",
+            android_root / "app" / "src" / "main" / "res" / "xml" / "shortcuts.xml",
             android_root / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml",
+            android_root / "app" / "src" / "main" / "res" / "layout" / "dialog_android_controls.xml",
         ]
         for req in required_files:
             self.assertTrue(req.is_file(), f"Missing Android project file: {req}")
@@ -3541,11 +3543,40 @@ class TestWebGuiV22(unittest.TestCase):
         self.assertIn("mvrestoredeck", manifest_text)
         self.assertIn("FOREGROUND_SERVICE_DATA_SYNC", manifest_text)
         self.assertIn("network_security_config", manifest_text)
+        self.assertIn('android:enableOnBackInvokedCallback="true"', manifest_text)
+        self.assertIn("android.app.shortcuts", manifest_text)
 
         gradle_text = (android_root / "app" / "build.gradle.kts").read_text(encoding="utf-8")
         self.assertIn("com.chaquo.python", gradle_text)
         self.assertIn('extractPackages("pipeline")', gradle_text)
         self.assertIn("arm64-v8a", gradle_text)
+        self.assertIn("com.google.android.material:material", gradle_text)
+        self.assertIn("androidx.core:core-splashscreen", gradle_text)
+        self.assertIn("androidx.browser:browser", gradle_text)
+        self.assertIn("androidx.dynamicanimation:dynamicanimation", gradle_text)
+
+        main_kt = (
+            android_root / "app" / "src" / "main" / "java" / "io" / "mvrestore" / "deck" / "MainActivity.kt"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "installSplashScreen",
+            "enableEdgeToEdge",
+            "handleOnBackProgressed",
+            "SpringAnimation",
+            "BottomSheetDialog",
+            "MaterialAlertDialogBuilder",
+            "Snackbar",
+        ):
+            self.assertIn(token, main_kt, f"Missing Material 3 feature '{token}' in MainActivity.kt")
+
+        svc_kt = (
+            android_root / "app" / "src" / "main" / "java" / "io" / "mvrestore" / "deck" / "StudioService.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("CustomTabsIntent", svc_kt)
+        self.assertIn("setProgress(", svc_kt)
+
+        css_text = (WEB_GUI_DIR / "styles.css").read_text(encoding="utf-8")
+        self.assertIn('html[data-android-apk="true"]', css_text)
 
         # Verify register_url_opener custom Android Intent hook
         opened_urls: list[str] = []
