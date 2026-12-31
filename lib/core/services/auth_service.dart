@@ -42,9 +42,8 @@ abstract class TokenStore {
 class SecureTokenStore implements TokenStore {
   SecureTokenStore({
     FlutterSecureStorage? secureStorage,
-    Directory? fallbackDir,
-  })  : _secureStorage = secureStorage ?? const FlutterSecureStorage(),
-        _fallbackDir = fallbackDir;
+    this._fallbackDir,
+  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   static const _storageKey = 'mv_restore_deck_oauth_token_v3';
   final FlutterSecureStorage _secureStorage;

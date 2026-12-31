@@ -10,23 +10,22 @@ import 'package:path/path.dart' as p;
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../core/domain/dvd_folder_resolver.dart';
+import '../../core/services/aero_sound_engine.dart';
 import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_ambient_canvas.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
 import '../../widgets/aero_icons.dart';
+import '../../widgets/aero_light_rig.dart';
 import '../../widgets/aero_overlays.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/vfd_signal_well.dart';
 import '../monitor/vfd_signal_monitor.dart';
 
-/// 100% Pure-Widgets 4-Breakpoint Windows 7 Aero Glass Mastering Shell
-/// (ZERO Material Scaffold, ZERO Material Drawer, ZERO Material NavigationBar!):
-/// - Ultrawide (>=1680px) & Desktop (1101..1679px): 3-zone Left Frosted Rack + Center Window + Sticky Right VFD Monitor
-/// - Tablet (680..1100px): Frosted Aero Glass slide-over Drawers + Touch-sized controls
-/// - Handheld Phone (<680px): Pure DWM Glass header, compact VFD bar, sticky launch bar,
-///   and authentic Windows 7 Aero Glass Superbar (Taskbar Tiles + Frutiger Aero Start Orb!).
+/// 100% Pure-Widgets 4-Breakpoint Real-Time Optical Windows 7 Aero Glass Shell
+/// (ZERO Material Framework, unified 3D virtual light rig, Z-depth layering,
+/// desktop_drop 0.9.2, and optional 2000s Aero crystal glass sound cues).
 class AeroDeckShell extends ConsumerStatefulWidget {
   const AeroDeckShell({
     super.key,
@@ -44,7 +43,8 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
 
   void _selectModule(StudioModule mod) {
     HapticFeedback.selectionClick();
-    ref.read(activeModuleProvider.notifier).state = mod;
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
+    ref.read(activeModuleProvider.notifier).select(mod);
   }
 
   void _handleDroppedPaths(List<String> paths) {
@@ -60,8 +60,9 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
     if (isDvdDisc) {
       final info = inspectLocalDvdPath(first);
       final targetPath = info?.resolvedDir.path ?? first;
-      ref.read(droppedDvdSourceProvider.notifier).state = targetPath;
-      ref.read(activeModuleProvider.notifier).state = StudioModule.dvd;
+      ref.read(droppedDvdSourceProvider.notifier).setPath(targetPath);
+      ref.read(activeModuleProvider.notifier).select(StudioModule.dvd);
+      AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
       ref.read(toastProvider.notifier).show(
             info != null
                 ? 'Imported ${info.summaryLine} into Tool 0 (DVD Ripper).'
@@ -78,6 +79,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
             config: s.config.copyWith(inputVideo: joined),
           ),
         );
+    AeroSoundEngine.instance.play(AeroSoundCue.click);
     ref.read(toastProvider.notifier).show(
           'Loaded ${paths.length} dropped file(s) in Local mode.',
           level: AeroToastLevel.ok,
@@ -91,149 +93,157 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
     final activeModule = ref.watch(activeModuleProvider);
     final toasts = ref.watch(toastProvider);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final deviceClass =
-            resolveDeviceClass(constraints.maxWidth, settings.layoutMode);
-        final isDesktopOrUltra = deviceClass == DeckDeviceClass.desktop ||
-            deviceClass == DeckDeviceClass.ultrawide;
-        final isPhone = deviceClass == DeckDeviceClass.phone;
-        final isTablet = deviceClass == DeckDeviceClass.tablet;
+    return AeroLightRigHost(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final deviceClass =
+              resolveDeviceClass(constraints.maxWidth, settings.layoutMode);
+          final isDesktopOrUltra = deviceClass == DeckDeviceClass.desktop ||
+              deviceClass == DeckDeviceClass.ultrawide;
+          final isPhone = deviceClass == DeckDeviceClass.phone;
+          final isTablet = deviceClass == DeckDeviceClass.tablet;
 
-        Widget shell = AeroAmbientCanvas(
-          child: SafeArea(
-            bottom: false,
-            child: Stack(
-              children: <Widget>[
-                Column(
-                  children: <Widget>[
-                    _AeroTopHeader(
-                      deviceClass: deviceClass,
-                      onOpenDrawer: isTablet
-                          ? () => _showTabletNavDrawer(context, activeModule)
-                          : null,
-                      onOpenVfd: isTablet
-                          ? () => _showTabletVfdDrawer(context)
-                          : isPhone
-                              ? () => _showVfdBottomSheet(context)
-                              : null,
-                    ),
-                    if (isPhone)
-                      _PhoneVfdTelemetryStrip(
-                        onTap: () => _showVfdBottomSheet(context),
+          Widget shell = AeroAmbientCanvas(
+            child: SafeArea(
+              bottom: false,
+              child: Stack(
+                children: <Widget>[
+                  Column(
+                    children: <Widget>[
+                      _AeroTopHeader(
+                        deviceClass: deviceClass,
+                        onOpenDrawer: isTablet
+                            ? () => _showTabletNavDrawer(context, activeModule)
+                            : null,
+                        onOpenVfd: isTablet
+                            ? () => _showTabletVfdDrawer(context)
+                            : isPhone
+                                ? () => _showVfdBottomSheet(context)
+                                : null,
                       ),
-                    Expanded(
-                      child: isDesktopOrUltra
-                          ? _buildDesktopThreeZone(
-                              context,
-                              activeModule,
-                              ultrawide:
-                                  deviceClass == DeckDeviceClass.ultrawide,
-                            )
-                          : Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                isPhone ? 8 : 12,
-                                7,
-                                isPhone ? 8 : 12,
-                                0,
-                              ),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                switchInCurve: Curves.easeOutCubic,
-                                child: KeyedSubtree(
-                                  key: ValueKey<StudioModule>(activeModule),
-                                  child: widget.moduleBuilder(
-                                    context,
-                                    activeModule,
+                      if (isPhone)
+                        _PhoneVfdTelemetryStrip(
+                          onTap: () => _showVfdBottomSheet(context),
+                        ),
+                      Expanded(
+                        child: isDesktopOrUltra
+                            ? _buildDesktopThreeZone(
+                                context,
+                                activeModule,
+                                ultrawide:
+                                    deviceClass == DeckDeviceClass.ultrawide,
+                              )
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  isPhone ? 8 : 12,
+                                  7,
+                                  isPhone ? 8 : 12,
+                                  0,
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  child: KeyedSubtree(
+                                    key: ValueKey<StudioModule>(activeModule),
+                                    child: widget.moduleBuilder(
+                                      context,
+                                      activeModule,
+                                    ),
                                   ),
                                 ),
                               ),
+                      ),
+                      if (isPhone && activeModule == StudioModule.restore)
+                        _PhoneStickyVfdMiniBar(
+                          onInspect: () => _showVfdBottomSheet(context),
+                        ),
+                      if (isPhone)
+                        _Windows7AeroTaskbar(
+                          active: activeModule,
+                          onSelectModule: _selectModule,
+                          onOpenTools: () => _showToolsSheet(context),
+                          onOpenDeck: () => _showDeckSettingsSheet(context),
+                        ),
+                    ],
+                  ),
+                  if (_draggingFile)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Container(
+                          color: aero.accentAzure.withValues(alpha: 0.22),
+                          alignment: Alignment.center,
+                          child: AeroGlassPanel(
+                            depth: AeroGlassDepth.floating,
+                            title: 'Drop Media or VIDEO_TS Folder',
+                            glyph: AeroGlyph.folderVideoTs,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
                             ),
-                    ),
-                    if (isPhone && activeModule == StudioModule.restore)
-                      _PhoneStickyVfdMiniBar(
-                        onInspect: () => _showVfdBottomSheet(context),
-                      ),
-                    if (isPhone)
-                      _Windows7AeroTaskbar(
-                        active: activeModule,
-                        onSelectModule: _selectModule,
-                        onOpenTools: () => _showToolsSheet(context),
-                        onOpenDeck: () => _showDeckSettingsSheet(context),
-                      ),
-                  ],
-                ),
-                if (_draggingFile)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Container(
-                        color: aero.accentAzure.withValues(alpha: 0.22),
-                        alignment: Alignment.center,
-                        child: AeroGlassPanel(
-                          elevated: true,
-                          title: 'Drop Media or VIDEO_TS Folder',
-                          glyph: AeroGlyph.folderVideoTs,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 16,
-                          ),
-                          child: Text(
-                            'Drop video files into Restore Workbench, or drop a VIDEO_TS folder / .ISO straight into Tool 0.',
-                            style: aeroUiStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: aero.textPrimary,
+                            child: Text(
+                              'Drop video files into Restore Workbench, or drop a VIDEO_TS folder / .ISO straight into Tool 0.',
+                              style: aeroUiStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: aero.textPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                  AeroToastOverlay(
+                    toasts: toasts,
+                    onDismiss: (id) =>
+                        ref.read(toastProvider.notifier).dismiss(id),
                   ),
-                AeroToastOverlay(
-                  toasts: toasts,
-                  onDismiss: (id) =>
-                      ref.read(toastProvider.notifier).dismiss(id),
-                ),
-              ],
-            ),
-          ),
-        );
-
-        final isDesktopOs = !kIsWeb &&
-            (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
-        if (isDesktopOs) {
-          shell = DropTarget(
-            onDragEntered: (_) => setState(() => _draggingFile = true),
-            onDragExited: (_) => setState(() => _draggingFile = false),
-            onDragDone: (details) {
-              setState(() => _draggingFile = false);
-              _handleDroppedPaths(details.files.map((f) => f.path).toList());
-            },
-            child: CallbackShortcuts(
-              bindings: <ShortcutActivator, VoidCallback>{
-                for (final mod in StudioModule.values)
-                  SingleActivator(
-                    LogicalKeyboardKey(
-                      LogicalKeyboardKey.digit1.keyId + (mod.shortcutIndex - 1),
-                    ),
-                    alt: true,
-                  ): () => _selectModule(mod),
-              },
-              child: Focus(autofocus: true, child: shell),
+                ],
+              ),
             ),
           );
-        }
 
-        return PopScope(
-          canPop: activeModule == StudioModule.restore,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && activeModule != StudioModule.restore) {
-              _selectModule(StudioModule.restore);
-            }
-          },
-          child: shell,
-        );
-      },
+          final isDesktopOs = !kIsWeb &&
+              (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+          if (isDesktopOs) {
+            shell = DropTarget(
+              onDragEntered: (_) => setState(() => _draggingFile = true),
+              onDragExited: (_) => setState(() => _draggingFile = false),
+              onDragDone: (DropDoneDetails details) {
+                setState(() => _draggingFile = false);
+                _handleDroppedPaths(
+                  details.files
+                      .map((f) => f.path)
+                      .where((pth) => pth.isNotEmpty)
+                      .toList(),
+                );
+              },
+              child: CallbackShortcuts(
+                bindings: <ShortcutActivator, VoidCallback>{
+                  for (final mod in StudioModule.values)
+                    SingleActivator(
+                      LogicalKeyboardKey(
+                        LogicalKeyboardKey.digit1.keyId +
+                            (mod.shortcutIndex - 1),
+                      ),
+                      alt: true,
+                    ): () => _selectModule(mod),
+                },
+                child: Focus(autofocus: true, child: shell),
+              ),
+            );
+          }
+
+          return PopScope(
+            canPop: activeModule == StudioModule.restore,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && activeModule != StudioModule.restore) {
+                _selectModule(StudioModule.restore);
+              }
+            },
+            child: shell,
+          );
+        },
+      ),
     );
   }
 
@@ -242,7 +252,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
     StudioModule activeModule, {
     required bool ultrawide,
   }) {
-    final railWidth = ultrawide ? 268.0 : 244.0;
+    final railWidth = ultrawide ? 272.0 : 248.0;
     final monitorWidth = ultrawide ? 388.0 : 344.0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -279,12 +289,14 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
   }
 
   void _showTabletNavDrawer(BuildContext context, StudioModule active) {
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
     showAeroSideDrawer<void>(
       context,
       fromRight: false,
       width: 286,
       builder: (ctx) => _RackNavRail(
         active: active,
+        floating: true,
         onSelect: (m) {
           Navigator.of(ctx).pop();
           _selectModule(m);
@@ -294,6 +306,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
   }
 
   void _showTabletVfdDrawer(BuildContext context) {
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
     showAeroSideDrawer<void>(
       context,
       fromRight: true,
@@ -303,6 +316,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
   }
 
   void _showVfdBottomSheet(BuildContext context) {
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
     final maxH = MediaQuery.sizeOf(context).height * 0.80;
     showAeroBottomSheet<void>(
       context,
@@ -312,7 +326,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
           title: 'VFD Signal Monitor',
           subtitle: 'Live canvas math, VRAM/RAM & CLI',
           glyph: AeroGlyph.vfd,
-          elevated: true,
+          depth: AeroGlassDepth.floating,
           expandChild: true,
           trailing: AeroGelButton(
             label: 'Close',
@@ -330,6 +344,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
   }
 
   void _showToolsSheet(BuildContext context) {
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
     final tools = StudioModule.values.where((m) => m.isToolModule).toList();
     showAeroBottomSheet<void>(
       context,
@@ -339,7 +354,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
           title: 'Studio Tools (0–4)',
           subtitle: 'DVD Ripper, Source Fix, MV Cleanup, Compare & Audio Studio',
           glyph: AeroGlyph.tools,
-          elevated: true,
+          depth: AeroGlassDepth.floating,
           trailing: AeroGelButton(
             label: 'Close',
             glyph: AeroGlyph.close,
@@ -370,6 +385,7 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
   }
 
   void _showDeckSettingsSheet(BuildContext context) {
+    AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
     showAeroBottomSheet<void>(
       context,
       builder: (ctx) => ConstrainedBox(
@@ -379,10 +395,10 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
             final settings = ref.watch(deckSettingsProvider);
             final auth = ref.watch(authProvider);
             return AeroGlassPanel(
-              title: 'Aero Deck Appearance & Safety',
-              subtitle: 'Windows 7 Aero Glass, Vista Smoked Glass & GPU Safety',
+              title: 'Aero Deck Appearance & Optics',
+              subtitle: 'Real-Time GPU Glass, 2000s Aero Audio & GPU Safety',
               glyph: AeroGlyph.orbLogo,
-              elevated: true,
+              depth: AeroGlassDepth.floating,
               trailing: AeroGelButton(
                 label: 'Close',
                 glyph: AeroGlyph.close,
@@ -434,7 +450,16 @@ class _AeroDeckShellState extends ConsumerState<AeroDeckShell> {
                     onChanged: (l) =>
                         ref.read(deckSettingsProvider.notifier).setLayoutMode(l),
                   ),
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 8),
+                  AeroDeckSwitch(
+                    label: '2000s Aero Glass Sound Effects',
+                    subtitle: 'Crisp crystal click, switch & completion chime cues',
+                    value: settings.soundEffectsEnabled,
+                    onChanged: (v) => ref
+                        .read(deckSettingsProvider.notifier)
+                        .setSoundEffectsEnabled(v),
+                  ),
+                  const SizedBox(height: 11),
                   AeroGelButton(
                     label: auth.runtimes.isEmpty
                         ? 'Stop All GPUs (0 Active)'
@@ -475,6 +500,7 @@ class _AeroTopHeader extends ConsumerWidget {
     final aero = AeroThemeData.of(context);
     final settings = ref.watch(deckSettingsProvider);
     final auth = ref.watch(authProvider);
+    final jobs = ref.watch(jobsProvider);
     final isPhone = deviceClass == DeckDeviceClass.phone;
     final isTablet = deviceClass == DeckDeviceClass.tablet;
 
@@ -496,7 +522,7 @@ class _AeroTopHeader extends ConsumerWidget {
       child: AeroGlassPanel(
         pureGlass: true,
         borderRadius: 8,
-        elevated: true,
+        depth: AeroGlassDepth.elevated,
         padding: EdgeInsets.symmetric(
           horizontal: isPhone ? 9 : 11,
           vertical: isPhone ? 6 : 7,
@@ -567,7 +593,7 @@ class _AeroTopHeader extends ConsumerWidget {
                   ),
                   if (!isPhone && !isTablet)
                     Text(
-                      'Windows 7 Aero Glass Mastering Deck · Pure Impeller Engine · Colab API v1beta',
+                      'Optical Windows 7 Aero Glass Deck · Live Impeller Refraction · Colab API v1beta',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: aeroUiStyle(
@@ -585,6 +611,7 @@ class _AeroTopHeader extends ConsumerWidget {
                 color: auth.isAuthenticated
                     ? AeroLedColor.green
                     : AeroLedColor.amber,
+                pulse: jobs.runningCount > 0 || auth.runtimes.isNotEmpty,
                 label: isTablet
                     ? null
                     : (auth.isAuthenticated ? 'API LINKED' : 'AUTH NEEDED'),
@@ -638,10 +665,15 @@ class _AeroTopHeader extends ConsumerWidget {
 }
 
 class _RackNavRail extends ConsumerWidget {
-  const _RackNavRail({required this.active, required this.onSelect});
+  const _RackNavRail({
+    required this.active,
+    required this.onSelect,
+    this.floating = false,
+  });
 
   final StudioModule active;
   final ValueChanged<StudioModule> onSelect;
+  final bool floating;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -654,7 +686,7 @@ class _RackNavRail extends ConsumerWidget {
       title: 'Studio Rack',
       subtitle: '8 Mastering Modules',
       glyph: AeroGlyph.orbLogo,
-      elevated: true,
+      depth: floating ? AeroGlassDepth.floating : AeroGlassDepth.elevated,
       expandChild: true,
       padding: const EdgeInsets.all(8),
       child: Column(
@@ -664,17 +696,20 @@ class _RackNavRail extends ConsumerWidget {
             child: ListView.separated(
               padding: EdgeInsets.zero,
               itemCount: StudioModule.values.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 3),
+              separatorBuilder: (_, _) => const SizedBox(height: 3),
               itemBuilder: (context, idx) {
                 final mod = StudioModule.values[idx];
                 final selected = mod == active;
                 AeroLedColor led = AeroLedColor.off;
+                var pulseLed = false;
                 if (mod == StudioModule.jobs && jobs.runningCount > 0) {
                   led = AeroLedColor.amber;
+                  pulseLed = true;
                 } else if (mod == StudioModule.colab) {
                   led = auth.isAuthenticated
                       ? AeroLedColor.green
                       : AeroLedColor.amber;
+                  pulseLed = auth.runtimes.isNotEmpty;
                 } else if (selected) {
                   led = AeroLedColor.cyan;
                 }
@@ -765,7 +800,7 @@ class _RackNavRail extends ConsumerWidget {
                                     : aero.accentAzure,
                               ),
                             ),
-                          AeroStatusLed(color: led, size: 8),
+                          AeroStatusLed(color: led, size: 8, pulse: pulseLed),
                         ],
                       ),
                     ),
@@ -774,7 +809,7 @@ class _RackNavRail extends ConsumerWidget {
               },
             ),
           ),
-          const AeroDivider(height: 14),
+          const AeroDivider(height: 12),
           AeroDropdown<AeroGlassQuality>(
             label: 'Glass Optics',
             value: settings.glassQuality,
@@ -783,7 +818,7 @@ class _RackNavRail extends ConsumerWidget {
             onChanged: (q) =>
                 ref.read(deckSettingsProvider.notifier).setGlassQuality(q),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 6),
           AeroDropdown<DeckLayoutMode>(
             label: 'Layout Mode',
             value: settings.layoutMode,
@@ -792,7 +827,15 @@ class _RackNavRail extends ConsumerWidget {
             onChanged: (l) =>
                 ref.read(deckSettingsProvider.notifier).setLayoutMode(l),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 4),
+          AeroDeckSwitch(
+            label: '2000s Aero Sound FX',
+            value: settings.soundEffectsEnabled,
+            onChanged: (v) => ref
+                .read(deckSettingsProvider.notifier)
+                .setSoundEffectsEnabled(v),
+          ),
+          const SizedBox(height: 4),
           Text(
             'Alt+1..8 · Drop video or VIDEO_TS folder',
             style: aeroMonoStyle(fontSize: 9.6, color: aero.textMuted),
@@ -870,6 +913,7 @@ class _PhoneStickyVfdMiniBar extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
       child: AeroGlassPanel(
         pureGlass: true,
+        depth: AeroGlassDepth.elevated,
         borderRadius: 6,
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
         child: Row(
@@ -877,6 +921,7 @@ class _PhoneStickyVfdMiniBar extends ConsumerWidget {
             AeroStatusLed(
               color: blocked ? AeroLedColor.red : AeroLedColor.green,
               size: 8.5,
+              pulse: blocked,
             ),
             const SizedBox(width: 7),
             Expanded(
@@ -912,10 +957,9 @@ class _PhoneStickyVfdMiniBar extends ConsumerWidget {
   }
 }
 
-/// Iconic Windows 7 Aero Glass Superbar (Bottom Taskbar) for Handheld Phone:
-/// Translucent smoked-sapphire BackdropFilter glass bar with crisp white top rim,
-/// glossy Aero Glass Taskbar Tiles for active modules, and a luminous Frutiger
-/// Aero Glass Start-Orb button for `Deck`!
+/// Iconic Windows 7 Aero Glass Superbar (Floating Z-Depth Glass Layer) for Phone:
+/// Synced live with [AeroLightRigScope] so tilting your phone shifts the glass
+/// specular glare across the taskbar & Frutiger Aero Start Orb!
 class _Windows7AeroTaskbar extends ConsumerWidget {
   const _Windows7AeroTaskbar({
     required this.active,
@@ -932,10 +976,13 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final aero = AeroThemeData.of(context);
+    final light = AeroLightRigScope.maybeOf(context);
     final jobs = ref.watch(jobsProvider);
     final auth = ref.watch(authProvider);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final sigma = aero.blurSigma;
+    final sigma = (aero.blurSigma * AeroGlassDepth.floating.blurMultiplier)
+        .clamp(0.0, 34.0);
+    final lightX = light?.lightX ?? -0.22;
 
     return ClipRect(
       child: Stack(
@@ -951,12 +998,13 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(6, 5, 6, 5 + bottomInset),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment(lightX * 0.4, -1.0),
+                end: Alignment(-lightX * 0.4, 1.0),
                 stops: const <double>[0.0, 0.44, 0.46, 1.0],
                 colors: <Color>[
                   aero.taskbarTop,
-                  aero.taskbarTop.withValues(alpha: (aero.taskbarTop.a * 0.90).clamp(0.0, 1.0)),
+                  aero.taskbarTop
+                      .withValues(alpha: (aero.taskbarTop.a * 0.90).clamp(0.0, 1.0)),
                   aero.taskbarBottom,
                   aero.taskbarBottom,
                 ],
@@ -966,9 +1014,9 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
               ),
               boxShadow: const <BoxShadow>[
                 BoxShadow(
-                  color: Color(0x66020E1E),
-                  blurRadius: 16,
-                  offset: Offset(0, -4),
+                  color: Color(0x70020E1E),
+                  blurRadius: 22,
+                  offset: Offset(0, -6),
                 ),
               ],
             ),
@@ -993,6 +1041,7 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
                   glyph: AeroGlyph.console,
                   selected: active == StudioModule.jobs,
                   badgeLed: jobs.runningCount > 0 ? AeroLedColor.amber : null,
+                  pulseBadge: jobs.runningCount > 0,
                   onTap: () => onSelectModule(StudioModule.jobs),
                 ),
                 const SizedBox(width: 4),
@@ -1003,10 +1052,10 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
                   badgeLed: auth.isAuthenticated
                       ? AeroLedColor.green
                       : AeroLedColor.amber,
+                  pulseBadge: auth.runtimes.isNotEmpty,
                   onTap: () => onSelectModule(StudioModule.colab),
                 ),
                 const SizedBox(width: 6),
-                // Classic Glossy Windows 7 Start-Orb style Deck Settings Button
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -1024,9 +1073,9 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
                             shape: BoxShape.circle,
                             boxShadow: <BoxShadow>[
                               BoxShadow(
-                                color: Color(0x8838C8FF),
-                                blurRadius: 8,
-                                spreadRadius: 0.5,
+                                color: Color(0x9938C8FF),
+                                blurRadius: 9,
+                                spreadRadius: 0.6,
                               ),
                             ],
                           ),
@@ -1062,6 +1111,7 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
     required bool selected,
     required VoidCallback onTap,
     AeroLedColor? badgeLed,
+    bool pulseBadge = false,
   }) {
     return Expanded(
       child: GestureDetector(
@@ -1117,7 +1167,11 @@ class _Windows7AeroTaskbar extends ConsumerWidget {
                     Positioned(
                       right: -5,
                       top: -2,
-                      child: AeroStatusLed(color: badgeLed, size: 7),
+                      child: AeroStatusLed(
+                        color: badgeLed,
+                        size: 7,
+                        pulse: pulseBadge,
+                      ),
                     ),
                 ],
               ),

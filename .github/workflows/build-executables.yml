@@ -16,8 +16,8 @@ jobs:
     steps:
       - name: Enforce LF line endings
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -33,28 +33,30 @@ jobs:
       - name: Verify APK contents & bundled pipeline/*.py assets
         run: |
           mkdir -p dist/android
-          cp build/app/outputs/flutter-apk/app-release.apk dist/android/MV_Restore_Deck_Android_v3.1.0.apk
-          ls -lh dist/android/MV_Restore_Deck_Android_v3.1.0.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/android/MV_Restore_Deck_Android_v3.2.0.apk
+          ls -lh dist/android/MV_Restore_Deck_Android_v3.2.0.apk
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("dist/android/MV_Restore_Deck_Android_v3.1.0.apk") as zf:
+          with zipfile.ZipFile("dist/android/MV_Restore_Deck_Android_v3.2.0.apk") as zf:
               names = set(zf.namelist())
               assert "AndroidManifest.xml" in names
               assert any("flutter_assets/pipeline/colab_api.py" in n for n in names), "Missing bundled pipeline/*.py!"
+              assert any("flutter_assets/assets/shaders/aero_glass_refract.frag" in n for n in names), "Missing optical refraction shader!"
               assert any("arm64-v8a/libapp.so" in n for n in names), "Missing ARM64 native AOT libapp.so!"
-              print(f"Verified native Flutter APK ({len(names)} entries): zero Python runtime, Impeller AOT + 12 pipeline/*.py assets.")
+              assert not any("MaterialIcons" in n for n in names), "MaterialIcons font should not be bundled!"
+              print(f"Verified native Flutter APK ({len(names)} entries): zero MaterialIcons, optical shaders + 12 pipeline/*.py assets.")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MV_Restore_Deck_Android_APK
-          path: dist/android/MV_Restore_Deck_Android_v3.1.0.apk
+          path: dist/android/MV_Restore_Deck_Android_v3.2.0.apk
 
   build-windows:
     name: Native Flutter Windows (x64)
     runs-on: windows-latest
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -66,7 +68,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist/windows | Out-Null
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/windows/MV_Restore_Deck_Windows_x64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MV_Restore_Deck_Windows_x64
           path: dist/windows/MV_Restore_Deck_Windows_x64.zip
@@ -76,7 +78,7 @@ jobs:
     runs-on: macos-15
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -87,7 +89,7 @@ jobs:
         run: |
           mkdir -p dist/macos
           ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/mv_restore_deck.app dist/macos/MV_Restore_Deck_macOS.app.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MV_Restore_Deck_macOS
           path: dist/macos/MV_Restore_Deck_macOS.app.zip
@@ -97,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install GTK3 & libsecret build dependencies
         run: |
           sudo apt-get update
@@ -112,7 +114,7 @@ jobs:
         run: |
           mkdir -p dist/linux
           tar -czf dist/linux/MV_Restore_Deck_Linux_x64.tar.gz -C build/linux/x64/release/bundle .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MV_Restore_Deck_Linux_x64
           path: dist/linux/MV_Restore_Deck_Linux_x64.tar.gz
@@ -122,13 +124,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python3 -W error build_executables.py
       - run: python3 -W error validate_pipeline.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MV_Restore_Deck_CLI_And_Notebook
           path: |
@@ -141,14 +143,14 @@ jobs:
     needs: [build-android-apk, build-windows, build-macos, build-linux, build-notebook-and-pyz]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: release_assets
       - name: Stage release binaries
         run: |
           mkdir -p out_release
-          cp release_assets/MV_Restore_Deck_Android_APK/MV_Restore_Deck_Android_v3.1.0.apk out_release/
+          cp release_assets/MV_Restore_Deck_Android_APK/MV_Restore_Deck_Android_v3.2.0.apk out_release/
           cp release_assets/MV_Restore_Deck_Windows_x64/MV_Restore_Deck_Windows_x64.zip out_release/
           cp release_assets/MV_Restore_Deck_macOS/MV_Restore_Deck_macOS.app.zip out_release/
           cp release_assets/MV_Restore_Deck_Linux_x64/MV_Restore_Deck_Linux_x64.tar.gz out_release/

@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/services/aero_sound_engine.dart';
 import '../theme/aero_theme.dart';
 import 'aero_icons.dart';
 
@@ -143,6 +144,7 @@ class _AeroGelButtonState extends State<AeroGelButton> {
         onTap: enabled
             ? () {
                 HapticFeedback.selectionClick();
+                AeroSoundEngine.instance.play(AeroSoundCue.click);
                 widget.onPressed?.call();
               }
             : null,
@@ -382,7 +384,7 @@ class _AeroSpinnerState extends State<AeroSpinner>
       height: widget.size,
       child: AnimatedBuilder(
         animation: _ctrl,
-        builder: (_, __) => CustomPaint(
+        builder: (_, _) => CustomPaint(
           painter: _AeroSpinnerPainter(_ctrl.value * math.pi * 2, c),
         ),
       ),
@@ -427,66 +429,129 @@ class _AeroSpinnerPainter extends CustomPainter {
       oldDelegate.angle != angle || oldDelegate.color != color;
 }
 
-/// Iconic Windows 7 Glossy Emerald Glass Progress Bar.
-class AeroProgressBar extends StatelessWidget {
+/// Iconic Windows 7 Glossy Emerald Glass Progress Bar with continuous animated
+/// white-emerald specular sheen gliding smoothly across the progress fill!
+class AeroProgressBar extends StatefulWidget {
   const AeroProgressBar({
     super.key,
     required this.value,
     this.height = 14,
     this.danger = false,
+    this.indeterminate = false,
   });
 
   final double value;
   final double height;
   final bool danger;
+  final bool indeterminate;
+
+  @override
+  State<AeroProgressBar> createState() => _AeroProgressBarState();
+}
+
+class _AeroProgressBarState extends State<AeroProgressBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sheenCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheenCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1650),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animate = AeroThemeData.of(context).quality.enableShader;
+    if (animate) {
+      if (!_sheenCtrl.isAnimating) _sheenCtrl.repeat();
+    } else {
+      if (_sheenCtrl.isAnimating) _sheenCtrl.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sheenCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final aero = AeroThemeData.of(context);
-    final pct = value.clamp(0.0, 1.0);
+    final pct = widget.indeterminate ? 1.0 : widget.value.clamp(0.0, 1.0);
+    final animate = aero.quality.enableShader;
+
     return Container(
-      height: height,
+      height: widget.height,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(3.5),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: aero.isDark
               ? const <Color>[Color(0xFF0A1726), Color(0xFF142940)]
-              : const <Color>[Color(0xFFC8D7E6), Color(0xFFEAF2FA)],
+              : const <Color>[Color(0xFFC4D5E5), Color(0xFFEAF2FA)],
         ),
         border: Border.all(
-          color: aero.isDark ? const Color(0xFF3E678E) : const Color(0xFF8EA8C2),
+          color: aero.isDark ? const Color(0xFF3E678E) : const Color(0xFF8AA4BE),
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(2.5),
         child: Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
             widthFactor: pct,
             heightFactor: 1.0,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const <double>[0.0, 0.48, 0.50, 1.0],
-                  colors: danger
-                      ? const <Color>[
-                          Color(0xFFFFB8B5),
-                          Color(0xFFE84F4A),
-                          Color(0xFFC41E1B),
-                          Color(0xFFEB5752),
-                        ]
-                      : const <Color>[
-                          Color(0xFFC2FFE2),
-                          Color(0xFF3AE88E),
-                          Color(0xFF07B359),
-                          Color(0xFF32E289),
-                        ],
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const <double>[0.0, 0.48, 0.50, 1.0],
+                      colors: widget.danger
+                          ? const <Color>[
+                              Color(0xFFFFB8B5),
+                              Color(0xFFE84F4A),
+                              Color(0xFFC41E1B),
+                              Color(0xFFEB5752),
+                            ]
+                          : const <Color>[
+                              Color(0xFFC6FFE5),
+                              Color(0xFF3CEB92),
+                              Color(0xFF06B056),
+                              Color(0xFF34E58B),
+                            ],
+                    ),
+                  ),
                 ),
-              ),
+                // Classic Windows 7 gliding luminous white-emerald light sweep!
+                if (animate && pct > 0.02)
+                  AnimatedBuilder(
+                    animation: _sheenCtrl,
+                    builder: (_, _) => CustomPaint(
+                      painter: _Win7ProgressSheenPainter(
+                        phase: _sheenCtrl.value,
+                        danger: widget.danger,
+                      ),
+                    ),
+                  ),
+                // Crisp inner 1px specular top edge highlight
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    height: 1.2,
+                    color: const Color(0x99FFFFFF),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -495,25 +560,107 @@ class AeroProgressBar extends StatelessWidget {
   }
 }
 
-/// Luminous 3D Glass-Domed Hardware LED Indicator.
+class _Win7ProgressSheenPainter extends CustomPainter {
+  const _Win7ProgressSheenPainter({
+    required this.phase,
+    required this.danger,
+  });
+
+  final double phase;
+  final bool danger;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bandW = math.max(44.0, size.width * 0.36);
+    final x = -bandW + (size.width + bandW * 2.0) * phase;
+    final rect = Rect.fromLTWH(x, 0, bandW, size.height);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          stops: const <double>[0.0, 0.38, 0.52, 0.68, 1.0],
+          colors: <Color>[
+            const Color(0x00FFFFFF),
+            danger ? const Color(0x44FFD4D0) : const Color(0x55B8FFE0),
+            const Color(0xC8FFFFFF),
+            danger ? const Color(0x44FFD4D0) : const Color(0x55B8FFE0),
+            const Color(0x00FFFFFF),
+          ],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _Win7ProgressSheenPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.danger != danger;
+}
+
+/// Luminous 3D Glass-Domed Hardware LED Indicator with optional live pulsing
+/// breath glow when a Colab GPU job or WebSocket stream is active.
 enum AeroLedColor { green, cyan, amber, red, off }
 
-class AeroStatusLed extends StatelessWidget {
+class AeroStatusLed extends StatefulWidget {
   const AeroStatusLed({
     super.key,
     required this.color,
     this.size = 9.0,
     this.label,
+    this.pulse = false,
   });
 
   final AeroLedColor color;
   final double size;
   final String? label;
+  final bool pulse;
+
+  @override
+  State<AeroStatusLed> createState() => _AeroStatusLedState();
+}
+
+class _AeroStatusLedState extends State<AeroStatusLed>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _pulseCtrl;
+
+  void _syncPulse(bool shouldPulse) {
+    if (shouldPulse) {
+      _pulseCtrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1200),
+      );
+      if (!_pulseCtrl!.isAnimating) {
+        _pulseCtrl!.repeat(reverse: true);
+      }
+    } else {
+      _pulseCtrl?.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final allowAnim = AeroThemeData.of(context).quality.enableShader;
+    _syncPulse(widget.pulse && allowAnim && widget.color != AeroLedColor.off);
+  }
+
+  @override
+  void didUpdateWidget(covariant AeroStatusLed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final allowAnim = AeroThemeData.of(context).quality.enableShader;
+    _syncPulse(widget.pulse && allowAnim && widget.color != AeroLedColor.off);
+  }
+
+  @override
+  void dispose() {
+    _pulseCtrl?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final aero = AeroThemeData.of(context);
-    final (Color core, Color rim, Color glow) = switch (color) {
+    final (Color core, Color rim, Color glow) = switch (widget.color) {
       AeroLedColor.green => (
           const Color(0xFFA7F3D0),
           const Color(0xFF10B981),
@@ -541,36 +688,53 @@ class AeroStatusLed extends StatelessWidget {
         ),
     };
 
-    final led = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-0.32, -0.35),
-          radius: 0.9,
-          colors: <Color>[core, rim, rim.withValues(alpha: 0.85)],
+    Widget buildDot(double pulseT) {
+      final glowBlur = 5.5 + pulseT * 6.5;
+      final glowSpread = 0.3 + pulseT * 1.4;
+      return Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            center: const Alignment(-0.32, -0.35),
+            radius: 0.9,
+            colors: <Color>[core, rim, rim.withValues(alpha: 0.85)],
+          ),
+          border: Border.all(
+            color: const Color(0xAAFFFFFF),
+            width: 0.8,
+          ),
+          boxShadow: widget.color == AeroLedColor.off
+              ? const <BoxShadow>[]
+              : <BoxShadow>[
+                  BoxShadow(
+                    color: glow.withValues(
+                      alpha: (0.45 + pulseT * 0.45).clamp(0.0, 1.0),
+                    ),
+                    blurRadius: glowBlur,
+                    spreadRadius: glowSpread,
+                  ),
+                ],
         ),
-        border: Border.all(
-          color: const Color(0xAAFFFFFF),
-          width: 0.8,
-        ),
-        boxShadow: color == AeroLedColor.off
-            ? const <BoxShadow>[]
-            : <BoxShadow>[
-                BoxShadow(color: glow, blurRadius: 6, spreadRadius: 0.4),
-              ],
-      ),
-    );
+      );
+    }
 
-    if (label == null) return led;
+    final Widget led = (_pulseCtrl != null && _pulseCtrl!.isAnimating)
+        ? AnimatedBuilder(
+            animation: _pulseCtrl!,
+            builder: (_, _) => buildDot(_pulseCtrl!.value),
+          )
+        : buildDot(0.2);
+
+    if (widget.label == null) return led;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         led,
         const SizedBox(width: 5),
         Text(
-          label!,
+          widget.label!,
           style: aeroMonoStyle(
             fontSize: 10.2,
             fontWeight: FontWeight.w700,
@@ -606,6 +770,7 @@ class AeroDeckSwitch extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           HapticFeedback.selectionClick();
+          AeroSoundEngine.instance.play(AeroSoundCue.click);
           onChanged(!value);
         },
         child: Padding(
@@ -961,6 +1126,7 @@ class _AeroDropdownState<T> extends State<AeroDropdown<T>> {
                     onSelect: (val) {
                       _removeOverlay();
                       HapticFeedback.selectionClick();
+                      AeroSoundEngine.instance.play(AeroSoundCue.click);
                       widget.onChanged(val);
                     },
                   ),
@@ -1243,6 +1409,7 @@ class AeroSegmentedControl<T> extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   HapticFeedback.selectionClick();
+                  AeroSoundEngine.instance.play(AeroSoundCue.click);
                   onChanged(seg.value);
                 },
                 child: Container(

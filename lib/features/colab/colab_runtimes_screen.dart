@@ -324,6 +324,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                             const AeroStatusLed(
                               color: AeroLedColor.green,
                               size: 9,
+                              pulse: true,
                             ),
                             const SizedBox(width: 9),
                             Expanded(

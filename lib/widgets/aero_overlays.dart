@@ -15,7 +15,7 @@ Future<T?> showAeroDialog<T>(
       barrierColor: const Color(0x66041428),
       transitionDuration: const Duration(milliseconds: 180),
       reverseTransitionDuration: const Duration(milliseconds: 140),
-      pageBuilder: (ctx, _, __) => Center(
+      pageBuilder: (ctx, _, _) => Center(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -23,7 +23,7 @@ Future<T?> showAeroDialog<T>(
           ),
         ),
       ),
-      transitionsBuilder: (_, anim, __, child) {
+      transitionsBuilder: (_, anim, _, child) {
         final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
         return FadeTransition(
           opacity: curved,
@@ -48,7 +48,7 @@ Future<T?> showAeroBottomSheet<T>(
       barrierColor: const Color(0x5E041428),
       transitionDuration: const Duration(milliseconds: 200),
       reverseTransitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (ctx, _, __) => Align(
+      pageBuilder: (ctx, _, _) => Align(
         alignment: Alignment.bottomCenter,
         child: SafeArea(
           top: false,
@@ -58,7 +58,7 @@ Future<T?> showAeroBottomSheet<T>(
           ),
         ),
       ),
-      transitionsBuilder: (_, anim, __, child) {
+      transitionsBuilder: (_, anim, _, child) {
         final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
         return SlideTransition(
           position: Tween<Offset>(
@@ -85,7 +85,7 @@ Future<T?> showAeroSideDrawer<T>(
       barrierColor: const Color(0x55041428),
       transitionDuration: const Duration(milliseconds: 200),
       reverseTransitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (ctx, _, __) => Align(
+      pageBuilder: (ctx, _, _) => Align(
         alignment: fromRight ? Alignment.centerRight : Alignment.centerLeft,
         child: SafeArea(
           child: Padding(
@@ -94,7 +94,7 @@ Future<T?> showAeroSideDrawer<T>(
           ),
         ),
       ),
-      transitionsBuilder: (_, anim, __, child) {
+      transitionsBuilder: (_, anim, _, child) {
         final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
         return SlideTransition(
           position: Tween<Offset>(

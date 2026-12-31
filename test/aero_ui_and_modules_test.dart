@@ -4,14 +4,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mv_restore_deck/core/models/pipeline_config.dart';
+import 'package:mv_restore_deck/core/services/aero_sound_engine.dart';
 import 'package:mv_restore_deck/main.dart';
 import 'package:mv_restore_deck/state/studio_state.dart';
 import 'package:mv_restore_deck/theme/aero_theme.dart';
+import 'package:mv_restore_deck/widgets/aero_light_rig.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    AeroSoundEngine.instance.enabled = false;
   });
 
   test('Zero Material imports anywhere in lib/ and test/', () {
@@ -32,6 +35,32 @@ void main() {
     }
   });
 
+  test('AeroLightController clamps tilt, blends cursor, and tracks scroll parallax', () {
+    final ctrl = AeroLightController();
+    addTearDown(ctrl.dispose);
+
+    ctrl.updateFromTilt(2.5, -2.5);
+    expect(ctrl.lightX, 1.0);
+    expect(ctrl.lightY, -1.0);
+
+    ctrl.updateFromPointer(const Offset(1440, 900), const Size(1440, 900));
+    expect(ctrl.pointerGlobal, const Offset(1440, 900));
+    expect(ctrl.lightX, inInclusiveRange(-1.0, 1.0));
+
+    ctrl.updateScroll(720.0);
+    expect(ctrl.scrollPhase, closeTo(1.0, 0.001));
+  });
+
+  test('AeroSoundEngine synthesizes valid 44.1kHz 16-bit RIFF/WAVE PCM headers for all 4 cues', () {
+    for (final cue in AeroSoundCue.values) {
+      final bytes = AeroSoundEngine.synthesizeWavBytes(cue);
+      expect(bytes.length, greaterThan(44 + 512));
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
+      expect(String.fromCharCodes(bytes.sublist(36, 40)), 'data');
+    }
+  });
+
   test('Win7 Aero Crystal (default) & Vista Smoked Aero expose distinct optical tokens', () {
     final crystal = AeroThemeData.crystal(AeroGlassQuality.full);
     final smoked = AeroThemeData.obsidian(AeroGlassQuality.balanced);
@@ -39,7 +68,6 @@ void main() {
     expect(smoked.isDark, isTrue);
     expect(crystal.blurSigma, 22.0);
     expect(smoked.blurSigma, 12.0);
-    // Ensure translucent outer glass frame is genuinely see-through (<55% opacity)
     expect(crystal.glassTintTop.a, lessThan(0.55));
     expect(smoked.glassTintTop.a, lessThan(0.55));
   });
@@ -53,8 +81,10 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    // Use static wallpaper in widget test so pumpAndSettle finishes cleanly
-    await container.read(deckSettingsProvider.notifier).setGlassQuality(AeroGlassQuality.lowGpu);
+    // Static optics mode keeps ticker-driven sheen/pulse deterministic for pumpAndSettle
+    await container
+        .read(deckSettingsProvider.notifier)
+        .setGlassQuality(AeroGlassQuality.lowGpu);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -68,6 +98,7 @@ void main() {
     expect(find.text('Studio Rack'), findsOneWidget);
     expect(find.text('VFD Signal Monitor'), findsOneWidget);
     expect(find.text('Mastering Quality Presets'), findsOneWidget);
+    expect(find.text('2000s Aero Sound FX'), findsOneWidget);
 
     // Trigger L4 53 GiB RAM OOM guardrail: 4K + FlashVSR+ base on L4 preview
     container.read(restoreFormProvider.notifier).updateForm(
@@ -93,13 +124,13 @@ void main() {
 
     // Navigate through all 8 Studio Modules and verify zero exceptions
     for (final mod in StudioModule.values) {
-      container.read(activeModuleProvider.notifier).state = mod;
+      container.read(activeModuleProvider.notifier).select(mod);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
 
     // Verify Tool 0 shows explicit VIDEO_TS folder import controls in Local mode
-    container.read(activeModuleProvider.notifier).state = StudioModule.dvd;
+    container.read(activeModuleProvider.notifier).select(StudioModule.dvd);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Local Folder / ISO'));
     await tester.pumpAndSettle();
@@ -115,7 +146,9 @@ void main() {
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    await container.read(deckSettingsProvider.notifier).setGlassQuality(AeroGlassQuality.lowGpu);
+    await container
+        .read(deckSettingsProvider.notifier)
+        .setGlassQuality(AeroGlassQuality.lowGpu);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -142,7 +175,9 @@ void main() {
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    await container.read(deckSettingsProvider.notifier).setGlassQuality(AeroGlassQuality.lowGpu);
+    await container
+        .read(deckSettingsProvider.notifier)
+        .setGlassQuality(AeroGlassQuality.lowGpu);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(

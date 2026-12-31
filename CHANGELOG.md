@@ -2,6 +2,22 @@
 
 All notable changes to **MV Restore Deck / Video Restoration Pipeline** are documented in this file.
 
+## [3.2.0] — Real-Time Optical GPU Glass Physics, Animated Win7 Sheen, Live VFD Polish, Aero SFX & Latest Stack
+
+### Added & Upgraded
+- **Real-Time Optical GPU Glass & Unified 3D Virtual Light Rig (`assets/shaders/aero_glass_refract.frag`, `lib/widgets/aero_light_rig.dart`, `lib/widgets/aero_glass_panel.dart`):**
+  - **True Live-Pixel Backdrop Refraction (`ImageFilter.shader`):** Custom Impeller GLSL fragment shader composed over `ImageFilter.blur` that samples live pixels behind each glass frame to refract edges & rounded corners via analytical SDF bevel normals with subtle RGB chromatic dispersion and procedural etched frosted-crystal micro-grain (with seamless Skia fallback).
+  - **Unified 3D Virtual Light Source:** One global light vector driven by **Android hardware gravity/tilt sensor** (`EventChannel` in `MainActivity.kt`), **Desktop mouse cursor**, and **live vertical scroll parallax** — moving every window's parallax Aero glare, directional anisotropic bevel glint, and VFD glass reflection together in unison.
+  - **Z-Depth Optical Layering & Interactive Touch Caustic:** Elevated modals, slide-over drawers, and the Windows 7 Aero Glass Superbar render on a higher optical plane (`AeroGlassDepth.floating`) with deeper blur, stronger edge refraction, faster parallax, softer shadows, and local touch/cursor caustic bloom.
+- **Animated Windows 7 Aero Progress Sheen (`AeroProgressBar`):**
+  - Classic luminous white-emerald light sweep gliding continuously across progress bars during Drive uploads, `VIDEO_TS` staging, and active Colab chunk rendering.
+- **Live VFD Broadcast Deck Polish (`lib/widgets/vfd_signal_well.dart`):**
+  - Smoothly animated 20-segment VRAM/RAM/chunk LED bar meters with glowing **peak-hold** indicators, light-rig synced phosphor glass reflections, and live pulsing hardware status LEDs (`AeroStatusLed(pulse: true)`) during active GPU runs.
+- **Optional 2000s Aero Glass Sound Effects (`lib/core/services/aero_sound_engine.dart`, `MainActivity.kt`):**
+  - Zero-bloat synthesized 44.1 kHz 16-bit PCM crystal glass cues (`click`, `switch`, `complete`, `warn`) via native Android `AudioTrack` and pure-Dart WAV synthesis on Desktop, controlled by the **2000s Aero Glass Sound Effects** toggle in Deck Settings & Studio Rack.
+- **Latest Stack & Zero Build Warnings:**
+  - Patched `desktop_drop 0.8.4` (`third_party/desktop_drop`) with the upstream Built-in Kotlin `project.pluginManager.apply('kotlin-android')` fix so AGP 9.3.1 emits zero KGP warnings while retaining 100% `cross_file 0.3` compatibility with `file_picker ^13.6.3` on Android, Windows, macOS, and Linux; replaced `share_plus` with a direct native Android `FileProvider` Sharesheet + Desktop reveal/clipboard bridge; migrated state cleanly to `flutter_riverpod ^3.5.0` (`Notifier`/`NotifierProvider`); upgraded `flutter_lints ^6.0.0`; and updated GitHub Actions workflows to Node 24-native `v6`/`v7`/`v8` actions.
+
 ## [3.1.0] — True Windows 7 Aero Glass / Frutiger Aero (Zero Material Framework) & Full VIDEO_TS Folder Import
 
 ### Changed & Fixed

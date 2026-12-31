@@ -14,6 +14,7 @@ import '../core/domain/gpu_planner.dart';
 import '../core/domain/resolution_math.dart';
 import '../core/models/colab_models.dart';
 import '../core/models/pipeline_config.dart';
+import '../core/services/aero_sound_engine.dart';
 import '../core/services/auth_service.dart';
 import '../core/services/checkpoint_service.dart';
 import '../core/services/colab_api_client.dart';
@@ -26,7 +27,7 @@ import '../widgets/aero_toast.dart';
 import 'native_bridge.dart';
 
 // ---------------------------------------------------------------------------
-// Studio Navigation Modules (All 8 Modules)
+// Studio Navigation Modules (All 8 Modules — Riverpod 3.5 NotifierProvider)
 // ---------------------------------------------------------------------------
 
 enum StudioModule {
@@ -109,8 +110,30 @@ enum StudioModule {
       this == StudioModule.audio;
 }
 
+class ActiveModuleNotifier extends Notifier<StudioModule> {
+  @override
+  StudioModule build() => StudioModule.restore;
+
+  void select(StudioModule module) => state = module;
+}
+
 final activeModuleProvider =
-    StateProvider<StudioModule>((ref) => StudioModule.restore);
+    NotifierProvider<ActiveModuleNotifier, StudioModule>(
+  ActiveModuleNotifier.new,
+);
+
+class DroppedDvdSourceNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setPath(String? path) => state = path;
+}
+
+/// Populated when a user drops a `VIDEO_TS` folder or `.iso`/`.img` onto the app.
+final droppedDvdSourceProvider =
+    NotifierProvider<DroppedDvdSourceNotifier, String?>(
+  DroppedDvdSourceNotifier.new,
+);
 
 // ---------------------------------------------------------------------------
 // Core Service Providers
@@ -139,9 +162,11 @@ final jobOrchestratorProvider = Provider<JobOrchestrator>((ref) {
 // Floating Aero Toast Notifications
 // ---------------------------------------------------------------------------
 
-class ToastNotifier extends StateNotifier<List<AeroToastMessage>> {
-  ToastNotifier() : super(const <AeroToastMessage>[]);
+class ToastNotifier extends Notifier<List<AeroToastMessage>> {
   var _nextId = 1;
+
+  @override
+  List<AeroToastMessage> build() => const <AeroToastMessage>[];
 
   void show(String text, {AeroToastLevel level = AeroToastLevel.info}) {
     final id = _nextId++;
@@ -149,7 +174,12 @@ class ToastNotifier extends StateNotifier<List<AeroToastMessage>> {
       ...state.take(3),
       AeroToastMessage(id: id, text: text, level: level),
     ];
-    Timer(const Duration(seconds: 4), () => dismiss(id));
+    if (level == AeroToastLevel.err || level == AeroToastLevel.warn) {
+      AeroSoundEngine.instance.play(AeroSoundCue.warn);
+    }
+    Timer(const Duration(seconds: 4), () {
+      if (ref.mounted) dismiss(id);
+    });
   }
 
   void dismiss(int id) {
@@ -157,68 +187,88 @@ class ToastNotifier extends StateNotifier<List<AeroToastMessage>> {
   }
 }
 
-final toastProvider =
-    StateNotifierProvider<ToastNotifier, List<AeroToastMessage>>(
-  (ref) => ToastNotifier(),
+final toastProvider = NotifierProvider<ToastNotifier, List<AeroToastMessage>>(
+  ToastNotifier.new,
 );
 
 // ---------------------------------------------------------------------------
-// Deck Appearance & Layout Settings (Persisted in SharedPreferences)
+// Deck Appearance, Optics, Layout & Optional 2000s Aero Sound Settings
 // ---------------------------------------------------------------------------
-
-/// Shared state populated when a user drops a VIDEO_TS folder or .iso/.img onto the app.
-final droppedDvdSourceProvider = StateProvider<String?>((ref) => null);
 
 class DeckSettingsState {
   const DeckSettingsState({
     this.themeMode = AeroThemeMode.crystal,
     this.glassQuality = AeroGlassQuality.full,
     this.layoutMode = DeckLayoutMode.auto,
+    this.soundEffectsEnabled = false,
   });
 
   final AeroThemeMode themeMode;
   final AeroGlassQuality glassQuality;
   final DeckLayoutMode layoutMode;
+  final bool soundEffectsEnabled;
 
   DeckSettingsState copyWith({
     AeroThemeMode? themeMode,
     AeroGlassQuality? glassQuality,
     DeckLayoutMode? layoutMode,
+    bool? soundEffectsEnabled,
   }) {
     return DeckSettingsState(
       themeMode: themeMode ?? this.themeMode,
       glassQuality: glassQuality ?? this.glassQuality,
       layoutMode: layoutMode ?? this.layoutMode,
+      soundEffectsEnabled: soundEffectsEnabled ?? this.soundEffectsEnabled,
     );
   }
 }
 
-class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
-  DeckSettingsNotifier() : super(const DeckSettingsState()) {
-    _load();
-  }
-
+class DeckSettingsNotifier extends Notifier<DeckSettingsState> {
   static const _kTheme = 'aero_theme_mode_v31';
   static const _kQuality = 'aero_glass_quality_v31';
   static const _kLayout = 'aero_layout_mode_v31';
+  static const _kSound = 'aero_sound_fx_v32';
+
+  bool _themeDirty = false;
+  bool _qualityDirty = false;
+  bool _layoutDirty = false;
+  bool _soundDirty = false;
+
+  @override
+  DeckSettingsState build() {
+    Future<void>.microtask(_load);
+    return const DeckSettingsState();
+  }
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
       final tIdx = prefs.getInt(_kTheme);
       final qIdx = prefs.getInt(_kQuality);
       final lIdx = prefs.getInt(_kLayout);
+      final sfx = prefs.getBool(_kSound);
+      final cur = state;
       final loaded = DeckSettingsState(
-        themeMode: (tIdx != null && tIdx < AeroThemeMode.values.length)
-            ? AeroThemeMode.values[tIdx]
-            : AeroThemeMode.crystal,
-        glassQuality: (qIdx != null && qIdx < AeroGlassQuality.values.length)
-            ? AeroGlassQuality.values[qIdx]
-            : AeroGlassQuality.full,
-        layoutMode: (lIdx != null && lIdx < DeckLayoutMode.values.length)
-            ? DeckLayoutMode.values[lIdx]
-            : DeckLayoutMode.auto,
+        themeMode: _themeDirty
+            ? cur.themeMode
+            : ((tIdx != null && tIdx < AeroThemeMode.values.length)
+                ? AeroThemeMode.values[tIdx]
+                : cur.themeMode),
+        glassQuality: _qualityDirty
+            ? cur.glassQuality
+            : ((qIdx != null && qIdx < AeroGlassQuality.values.length)
+                ? AeroGlassQuality.values[qIdx]
+                : cur.glassQuality),
+        layoutMode: _layoutDirty
+            ? cur.layoutMode
+            : ((lIdx != null && lIdx < DeckLayoutMode.values.length)
+                ? DeckLayoutMode.values[lIdx]
+                : cur.layoutMode),
+        soundEffectsEnabled:
+            _soundDirty ? cur.soundEffectsEnabled : (sfx ?? cur.soundEffectsEnabled),
       );
+      AeroSoundEngine.instance.enabled = loaded.soundEffectsEnabled;
       state = loaded;
       NativeBridge.instance.syncSystemBars(
         isDark: loaded.themeMode == AeroThemeMode.obsidian,
@@ -227,6 +277,7 @@ class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
   }
 
   Future<void> setThemeMode(AeroThemeMode mode) async {
+    _themeDirty = true;
     state = state.copyWith(themeMode: mode);
     NativeBridge.instance.syncSystemBars(isDark: mode == AeroThemeMode.obsidian);
     try {
@@ -242,6 +293,7 @@ class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
       );
 
   Future<void> setGlassQuality(AeroGlassQuality quality) async {
+    _qualityDirty = true;
     state = state.copyWith(glassQuality: quality);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -250,17 +302,31 @@ class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
   }
 
   Future<void> setLayoutMode(DeckLayoutMode mode) async {
+    _layoutDirty = true;
     state = state.copyWith(layoutMode: mode);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_kLayout, mode.index);
     } catch (_) {}
   }
+
+  Future<void> setSoundEffectsEnabled(bool enabled) async {
+    _soundDirty = true;
+    AeroSoundEngine.instance.enabled = enabled;
+    state = state.copyWith(soundEffectsEnabled: enabled);
+    if (enabled) {
+      AeroSoundEngine.instance.play(AeroSoundCue.moduleSwitch);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kSound, enabled);
+    } catch (_) {}
+  }
 }
 
 final deckSettingsProvider =
-    StateNotifierProvider<DeckSettingsNotifier, DeckSettingsState>(
-  (ref) => DeckSettingsNotifier(),
+    NotifierProvider<DeckSettingsNotifier, DeckSettingsState>(
+  DeckSettingsNotifier.new,
 );
 
 // ---------------------------------------------------------------------------
@@ -339,14 +405,14 @@ class AuthState {
   }
 }
 
-class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._ref) : super(const AuthState()) {
-    init();
+class AuthNotifier extends Notifier<AuthState> {
+  AuthService get _auth => ref.read(authServiceProvider);
+
+  @override
+  AuthState build() {
+    Future<void>.microtask(init);
+    return const AuthState();
   }
-
-  final Ref _ref;
-
-  AuthService get _auth => _ref.read(authServiceProvider);
 
   ColabApiClient requireClient() {
     final creds = state.credentials;
@@ -379,6 +445,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final hasAdc = _auth.findAdcFile() != null;
     try {
       final creds = await _auth.loadCredentials(autoRefresh: false);
+      if (!ref.mounted) return;
       state = state.copyWith(
         credentials: creds,
         quotaProject: creds?.quotaProject ?? '',
@@ -391,6 +458,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         unawaited(refreshRuntimes(quiet: true));
       }
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         hasDesktopAdc: hasAdc,
         error: maskSecrets(e.toString()),
@@ -421,13 +489,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
         statusMessage:
             'Loaded Desktop OAuth client_secret.json (project: ${parsed.projectId.isEmpty ? "set manually" : parsed.projectId}).',
       );
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Parsed client_secret.json successfully.',
             level: AeroToastLevel.ok,
           );
     } catch (e) {
       state = state.copyWith(error: maskSecrets(e.toString()));
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Invalid client_secret.json: $e',
             level: AeroToastLevel.err,
           );
@@ -437,7 +505,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> startPkceLogin() async {
     final cid = state.clientId.trim();
     if (cid.isEmpty) {
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Pick or paste client_secret.json (or enter Client ID) first.',
             level: AeroToastLevel.warn,
           );
@@ -456,20 +524,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
         quotaProject: state.quotaProject.trim(),
         includeDriveScope: state.includeDriveScope,
       );
+      if (!ref.mounted) return;
       state = state.copyWith(
         credentials: creds,
         quotaProject: creds.quotaProject,
         busy: false,
         pkceWaiting: false,
-        statusMessage: 'Connected as ${creds.email.isEmpty ? "Google account" : creds.email}',
+        statusMessage:
+            'Connected as ${creds.email.isEmpty ? "Google account" : creds.email}',
       );
-      _ref.read(toastProvider.notifier).show(
+      AeroSoundEngine.instance.play(AeroSoundCue.complete);
+      ref.read(toastProvider.notifier).show(
             'Signed in as ${creds.email.isEmpty ? "Google user" : creds.email}!',
             level: AeroToastLevel.ok,
           );
       unawaited(refreshSpecs());
       unawaited(refreshRuntimes(quiet: true));
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(
         busy: false,
@@ -477,7 +549,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         error: msg,
         statusMessage: 'PKCE login failed',
       );
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
@@ -489,6 +561,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         quotaProjectOverride: state.quotaProject.trim(),
         autoRefresh: true,
       );
+      if (!ref.mounted) return;
       if (creds == null) {
         throw ColabAuthException('No gcloud ADC credentials detected.');
       }
@@ -498,21 +571,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
         busy: false,
         statusMessage: 'Verified gcloud ADC credentials.',
       );
-      _ref.read(toastProvider.notifier).show(
+      AeroSoundEngine.instance.play(AeroSoundCue.complete);
+      ref.read(toastProvider.notifier).show(
             'Verified gcloud ADC (quota project: ${creds.quotaProject.isEmpty ? "unset" : creds.quotaProject}).',
             level: AeroToastLevel.ok,
           );
       unawaited(refreshSpecs());
       unawaited(refreshRuntimes(quiet: true));
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(busy: false, error: msg);
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
   Future<void> logout() async {
     await _auth.logout();
+    if (!ref.mounted) return;
     state = state.copyWith(
       clearCredentials: true,
       subscriptionTier: '',
@@ -521,7 +597,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       statusMessage: 'Signed out. Stored OAuth token cleared.',
       error: '',
     );
-    _ref.read(toastProvider.notifier).show(
+    ref.read(toastProvider.notifier).show(
           'Signed out and cleared stored token.',
           level: AeroToastLevel.info,
         );
@@ -533,6 +609,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final api = requireClient();
       final sub = await api.getSubscription();
       final specs = await api.listRuntimeSpecs();
+      if (!ref.mounted) return;
       final tier = (sub['subscriptionTier'] ??
               sub['tier'] ??
               sub['subscriptionState'] ??
@@ -544,9 +621,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
         specs: specs,
       );
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(busy: false, error: msg);
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
@@ -555,12 +633,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final api = requireClient();
       final list = await api.listRuntimes();
+      if (!ref.mounted) return;
       state = state.copyWith(runtimes: list);
     } catch (e) {
+      if (!ref.mounted) return;
       if (!quiet) {
         final msg = maskSecrets(e.toString());
         state = state.copyWith(error: msg);
-        _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+        ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
       }
     }
   }
@@ -570,18 +650,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final api = requireClient();
       await api.deleteRuntime(runtimeName);
-      _ref.read(toastProvider.notifier).show(
+      if (!ref.mounted) return;
+      ref.read(toastProvider.notifier).show(
             'Disconnected runtime $runtimeName.',
             level: AeroToastLevel.ok,
           );
       await refreshRuntimes(quiet: true);
     } catch (e) {
-      _ref.read(toastProvider.notifier).show(
-            maskSecrets(e.toString()),
-            level: AeroToastLevel.err,
-          );
+      if (ref.mounted) {
+        ref.read(toastProvider.notifier).show(
+              maskSecrets(e.toString()),
+              level: AeroToastLevel.err,
+            );
+      }
     } finally {
-      state = state.copyWith(busy: false);
+      if (ref.mounted) state = state.copyWith(busy: false);
     }
   }
 
@@ -590,8 +673,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final api = requireClient();
       final active = await api.listRuntimes();
+      if (!ref.mounted) return;
       if (active.isEmpty) {
-        _ref.read(toastProvider.notifier).show(
+        ref.read(toastProvider.notifier).show(
               'No active Colab runtimes running.',
               level: AeroToastLevel.info,
             );
@@ -599,25 +683,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
         for (final rt in active) {
           await api.deleteRuntime(rt.name);
         }
-        _ref.read(toastProvider.notifier).show(
+        if (!ref.mounted) return;
+        ref.read(toastProvider.notifier).show(
               'Stopped ${active.length} active Colab runtime(s). Billing halted.',
               level: AeroToastLevel.ok,
             );
       }
       await refreshRuntimes(quiet: true);
     } catch (e) {
-      _ref.read(toastProvider.notifier).show(
-            maskSecrets(e.toString()),
-            level: AeroToastLevel.err,
-          );
+      if (ref.mounted) {
+        ref.read(toastProvider.notifier).show(
+              maskSecrets(e.toString()),
+              level: AeroToastLevel.err,
+            );
+      }
     } finally {
-      state = state.copyWith(busy: false);
+      if (ref.mounted) state = state.copyWith(busy: false);
     }
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>(
-  (ref) => AuthNotifier(ref),
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
 );
 
 // ---------------------------------------------------------------------------
@@ -692,9 +779,11 @@ class RestoreFormState {
   }
 }
 
-class RestoreFormNotifier extends StateNotifier<RestoreFormState> {
-  RestoreFormNotifier() : super(RestoreFormState()) {
-    _initDefaultLocalDir();
+class RestoreFormNotifier extends Notifier<RestoreFormState> {
+  @override
+  RestoreFormState build() {
+    Future<void>.microtask(_initDefaultLocalDir);
+    return RestoreFormState();
   }
 
   Future<void> _initDefaultLocalDir() async {
@@ -702,6 +791,7 @@ class RestoreFormNotifier extends StateNotifier<RestoreFormState> {
       try {
         final dir = await getExternalStorageDirectory() ??
             await getApplicationDocumentsDirectory();
+        if (!ref.mounted) return;
         state = state.copyWith(localDir: p.join(dir.path, 'MV_Restore_Deck'));
       } catch (_) {}
     }
@@ -736,8 +826,8 @@ class RestoreFormNotifier extends StateNotifier<RestoreFormState> {
 }
 
 final restoreFormProvider =
-    StateNotifierProvider<RestoreFormNotifier, RestoreFormState>(
-  (ref) => RestoreFormNotifier(),
+    NotifierProvider<RestoreFormNotifier, RestoreFormState>(
+  RestoreFormNotifier.new,
 );
 
 /// Live reactive pre-flight plan feeding the VFD Signal Monitor at 60/120fps.
@@ -801,9 +891,9 @@ class DriveBrowserState {
   }
 }
 
-class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
-  DriveBrowserNotifier(this._ref) : super(const DriveBrowserState());
-  final Ref _ref;
+class DriveBrowserNotifier extends Notifier<DriveBrowserState> {
+  @override
+  DriveBrowserState build() => const DriveBrowserState();
 
   Future<void> refresh(
     String workDir, {
@@ -812,15 +902,17 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
   }) async {
     state = state.copyWith(loading: true, error: '');
     try {
-      final drive = _ref.read(authProvider.notifier).requireDriveClient();
+      final drive = ref.read(authProvider.notifier).requireDriveClient();
       final files = dvdMode
           ? await drive.listDvdSources(workDir)
           : await drive.listMediaFiles(workDir, audioOnly: audioOnly);
+      if (!ref.mounted) return;
       state = state.copyWith(loading: false, files: files);
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(loading: false, error: msg);
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
@@ -837,35 +929,38 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
       error: '',
     );
     try {
-      final drive = _ref.read(authProvider.notifier).requireDriveClient();
+      final drive = ref.read(authProvider.notifier).requireDriveClient();
       final folderId = await drive.ensureFolderPath(workDir, create: true);
       await drive.uploadFileResumable(
         file,
         folderId,
         fname,
         onProgress: (sent, total) {
-          if (total > 0) {
+          if (total > 0 && ref.mounted) {
             state = state.copyWith(uploadProgress: sent / total);
           }
         },
       );
+      if (!ref.mounted) return;
       state = state.copyWith(uploading: false, uploadProgress: 1.0);
-      _ref.read(toastProvider.notifier).show(
+      AeroSoundEngine.instance.play(AeroSoundCue.complete);
+      ref.read(toastProvider.notifier).show(
             'Uploaded "$fname" to $workDir',
             level: AeroToastLevel.ok,
           );
       await refresh(workDir, dvdMode: dvdMode);
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(uploading: false, error: msg);
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
   Future<void> uploadLocalDirectory(Directory dir, String workDir) async {
     final info = inspectLocalDvdDirectory(dir);
     if (info == null || info.files.isEmpty) {
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Selected folder contains no readable files.',
             level: AeroToastLevel.warn,
           );
@@ -880,7 +975,7 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
       error: '',
     );
     try {
-      final drive = _ref.read(authProvider.notifier).requireDriveClient();
+      final drive = ref.read(authProvider.notifier).requireDriveClient();
       final uploadedName = await drive.uploadDirectoryResumable(
         targetDir,
         workDir,
@@ -888,6 +983,7 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
             ? 'VIDEO_TS'
             : folderName,
         onProgress: (fileIdx, totalFiles, fileName, sent, total) {
+          if (!ref.mounted) return;
           final fileFrac = total > 0 ? sent / total : 1.0;
           final overall = ((fileIdx - 1) + fileFrac) / totalFiles;
           state = state.copyWith(
@@ -896,23 +992,26 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
           );
         },
       );
+      if (!ref.mounted) return;
       state = state.copyWith(uploading: false, uploadProgress: 1.0);
-      _ref.read(toastProvider.notifier).show(
+      AeroSoundEngine.instance.play(AeroSoundCue.complete);
+      ref.read(toastProvider.notifier).show(
             'Uploaded folder "$uploadedName/" (${info.files.length} files) to $workDir',
             level: AeroToastLevel.ok,
           );
       await refresh(workDir, dvdMode: true);
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(uploading: false, error: msg);
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 }
 
 final driveBrowserProvider =
-    StateNotifierProvider<DriveBrowserNotifier, DriveBrowserState>(
-  (ref) => DriveBrowserNotifier(ref),
+    NotifierProvider<DriveBrowserNotifier, DriveBrowserState>(
+  DriveBrowserNotifier.new,
 );
 
 // ---------------------------------------------------------------------------
@@ -965,20 +1064,22 @@ class JobsState {
   }
 }
 
-class JobsNotifier extends StateNotifier<JobsState> {
-  JobsNotifier(this._ref) : super(const JobsState()) {
-    refreshSavedRecords();
-  }
-
-  final Ref _ref;
+class JobsNotifier extends Notifier<JobsState> {
   final Uuid _uuid = const Uuid();
   final Set<String> _detachedIds = <String>{};
 
-  JobOrchestrator get _orchestrator => _ref.read(jobOrchestratorProvider);
+  JobOrchestrator get _orchestrator => ref.read(jobOrchestratorProvider);
+
+  @override
+  JobsState build() {
+    Future<void>.microtask(refreshSavedRecords);
+    return const JobsState();
+  }
 
   Future<void> refreshSavedRecords() async {
     try {
       final saved = await _orchestrator.listSavedJobRecords();
+      if (!ref.mounted) return;
       state = state.copyWith(savedRecords: saved);
     } catch (_) {}
   }
@@ -989,7 +1090,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
 
   void detachJob(String jobId) {
     _detachedIds.add(jobId);
-    _ref.read(toastProvider.notifier).show(
+    ref.read(toastProvider.notifier).show(
           'Detached local log monitor — Colab GPU continues running in the cloud.',
           level: AeroToastLevel.info,
         );
@@ -1020,6 +1121,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
   }
 
   void _updateJob(String jobId, ManagedJob Function(ManagedJob j) updater) {
+    if (!ref.mounted) return;
     state = state.copyWith(
       jobs: state.jobs.map((j) => j.jobId == jobId ? updater(j) : j).toList(),
     );
@@ -1047,14 +1149,13 @@ class JobsNotifier extends StateNotifier<JobsState> {
     _updateJob(jobId, (j) => j.copyWith(log: j.log + safe));
   }
 
-  /// Launch a full Stage 2-4 restoration & upscaling job on Colab API.
   Future<void> startRestoreJob() async {
-    final form = _ref.read(restoreFormProvider);
-    final preview = _ref.read(livePlanPreviewProvider);
+    final form = ref.read(restoreFormProvider);
+    final preview = ref.read(livePlanPreviewProvider);
     final cfg = preview.resolvedConfig;
 
     if (preview.gpuPlan.blockingErrors.isNotEmpty) {
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Blocked by GPU guardrail: ${preview.gpuPlan.blockingErrors.first}',
             level: AeroToastLevel.err,
           );
@@ -1074,7 +1175,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
       for (final part in parts) {
         final f = File(part);
         if (!f.existsSync()) {
-          _ref.read(toastProvider.notifier).show(
+          ref.read(toastProvider.notifier).show(
                 'Local input file not found: $part',
                 level: AeroToastLevel.err,
               );
@@ -1088,11 +1189,11 @@ class JobsNotifier extends StateNotifier<JobsState> {
     final title =
         'Restore ${p.basename(remoteInputSpec.split(',').first)} (${cfg.upscalerEngine} · ${cfg.targetRes})';
     final job = _registerJob('pipeline', title, storageMode: form.storageMode);
-    _ref.read(activeModuleProvider.notifier).state = StudioModule.jobs;
+    ref.read(activeModuleProvider.notifier).select(StudioModule.jobs);
 
     unawaited(() async {
       try {
-        final api = _ref.read(authProvider.notifier).requireClient();
+        final api = ref.read(authProvider.notifier).requireClient();
         if (form.storageMode == 'drive' && !api.creds.hasScope(driveScope)) {
           throw ColabAuthException(
             'Drive storage mode requires Google Drive OAuth scope. Re-sign in or switch to Local mode.',
@@ -1101,7 +1202,10 @@ class JobsNotifier extends StateNotifier<JobsState> {
 
         final ColabRuntime rt;
         if (form.runtimeName.trim().isNotEmpty) {
-          _appendLog(job.jobId, '[Attach] Connecting to runtime ${form.runtimeName.trim()}...\n');
+          _appendLog(
+            job.jobId,
+            '[Attach] Connecting to runtime ${form.runtimeName.trim()}...\n',
+          );
           rt = await api.getRuntime(form.runtimeName.trim());
         } else {
           final ladder = parseGpuLadder(form.gpuLadder);
@@ -1178,6 +1282,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
         _finishJobFromMonitor(job.jobId, res);
       } catch (e) {
         final msg = maskSecrets(e.toString());
+        AeroSoundEngine.instance.play(AeroSoundCue.warn);
         _updateJob(
           job.jobId,
           (j) => j.copyWith(
@@ -1188,13 +1293,13 @@ class JobsNotifier extends StateNotifier<JobsState> {
         );
       } finally {
         _detachedIds.remove(job.jobId);
-        unawaited(_ref.read(authProvider.notifier).refreshRuntimes(quiet: true));
+        if (ref.mounted) {
+          unawaited(ref.read(authProvider.notifier).refreshRuntimes(quiet: true));
+        }
       }
     }());
   }
 
-  /// Launch any remote Studio Tool (Tool 0 DVD, Tool 1 Source, Tool 2 MV,
-  /// Tool 3 Compare, Tool 4 Audio, or Remote Drive Checkpoints).
   Future<void> startToolJob({
     required String toolName,
     required String storageMode,
@@ -1202,7 +1307,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
     required Map<String, dynamic> toolParams,
     bool keepRuntime = false,
   }) async {
-    final form = _ref.read(restoreFormProvider);
+    final form = ref.read(restoreFormProvider);
     final params = Map<String, dynamic>.from(toolParams);
     if (toolName == 'mv' || toolName == 'compare') {
       params.putIfAbsent('display_inline', () => false);
@@ -1221,11 +1326,10 @@ class JobsNotifier extends StateNotifier<JobsState> {
         final raw = (params[key] ?? '').toString().trim();
         if (raw.isEmpty) continue;
 
-        // Support importing an entire VIDEO_TS folder, parent DVD folder, or VIDEO_TS.IFO
         final dvdFolder = key == 'source_path' ? inspectLocalDvdPath(raw) : null;
         if (dvdFolder != null) {
           if (dvdFolder.files.isEmpty) {
-            _ref.read(toastProvider.notifier).show(
+            ref.read(toastProvider.notifier).show(
                   'Selected VIDEO_TS folder contains no readable files: $raw',
                   level: AeroToastLevel.err,
                 );
@@ -1252,11 +1356,11 @@ class JobsNotifier extends StateNotifier<JobsState> {
       'Tool · $toolName ($actionLbl)',
       storageMode: storageMode,
     );
-    _ref.read(activeModuleProvider.notifier).state = StudioModule.jobs;
+    ref.read(activeModuleProvider.notifier).select(StudioModule.jobs);
 
     unawaited(() async {
       try {
-        final api = _ref.read(authProvider.notifier).requireClient();
+        final api = ref.read(authProvider.notifier).requireClient();
         final ladder = parseGpuLadder(gpuLadder.isEmpty ? 'NONE' : gpuLadder);
         final policy = GpuAcquisitionPolicy(
           gpuLadder: ladder,
@@ -1322,6 +1426,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
         _finishJobFromMonitor(job.jobId, res);
       } catch (e) {
         final msg = maskSecrets(e.toString());
+        AeroSoundEngine.instance.play(AeroSoundCue.warn);
         _updateJob(
           job.jobId,
           (j) => j.copyWith(
@@ -1332,12 +1437,13 @@ class JobsNotifier extends StateNotifier<JobsState> {
         );
       } finally {
         _detachedIds.remove(job.jobId);
-        unawaited(_ref.read(authProvider.notifier).refreshRuntimes(quiet: true));
+        if (ref.mounted) {
+          unawaited(ref.read(authProvider.notifier).refreshRuntimes(quiet: true));
+        }
       }
     }());
   }
 
-  /// Manual GPU acquirer from Colab API & Runtimes module.
   Future<void> startAcquireGpuJob({
     required String gpuLadder,
     required double waitMinutes,
@@ -1346,11 +1452,11 @@ class JobsNotifier extends StateNotifier<JobsState> {
   }) async {
     final ladder = parseGpuLadder(gpuLadder);
     final job = _registerJob('acquire', 'Acquire GPU (${ladder.join(', ')})');
-    _ref.read(activeModuleProvider.notifier).state = StudioModule.jobs;
+    ref.read(activeModuleProvider.notifier).select(StudioModule.jobs);
 
     unawaited(() async {
       try {
-        final api = _ref.read(authProvider.notifier).requireClient();
+        final api = ref.read(authProvider.notifier).requireClient();
         final policy = GpuAcquisitionPolicy(
           gpuLadder: ladder,
           highMem: !standardMem,
@@ -1366,6 +1472,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
           '\n[OK] Runtime Ready: ${rt.name} (${rt.runtimeSpec.label})\n'
           '     Browser URL  : ${rt.browserUrl}\n',
         );
+        AeroSoundEngine.instance.play(AeroSoundCue.complete);
         _updateJob(
           job.jobId,
           (j) => j.copyWith(
@@ -1374,9 +1481,12 @@ class JobsNotifier extends StateNotifier<JobsState> {
             state: 'succeeded',
           ),
         );
-        await _ref.read(authProvider.notifier).refreshRuntimes(quiet: true);
+        if (ref.mounted) {
+          await ref.read(authProvider.notifier).refreshRuntimes(quiet: true);
+        }
       } catch (e) {
         final msg = maskSecrets(e.toString());
+        AeroSoundEngine.instance.play(AeroSoundCue.warn);
         _updateJob(
           job.jobId,
           (j) => j.copyWith(
@@ -1389,7 +1499,6 @@ class JobsNotifier extends StateNotifier<JobsState> {
     }());
   }
 
-  /// Re-attach live log monitoring to a detached Colab job saved on disk.
   Future<void> attachSavedJob(String remoteJobId) async {
     try {
       final rec = await _orchestrator.loadJobRecord(remoteJobId);
@@ -1407,11 +1516,11 @@ class JobsNotifier extends StateNotifier<JobsState> {
           state: 'running',
         ),
       );
-      _ref.read(activeModuleProvider.notifier).state = StudioModule.jobs;
+      ref.read(activeModuleProvider.notifier).select(StudioModule.jobs);
 
       unawaited(() async {
         try {
-          final api = _ref.read(authProvider.notifier).requireClient();
+          final api = ref.read(authProvider.notifier).requireClient();
           final res = await _orchestrator.monitorRemoteJob(
             api: api,
             record: rec,
@@ -1427,6 +1536,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
           _finishJobFromMonitor(job.jobId, res);
         } catch (e) {
           final msg = maskSecrets(e.toString());
+          AeroSoundEngine.instance.play(AeroSoundCue.warn);
           _updateJob(
             job.jobId,
             (j) => j.copyWith(
@@ -1437,20 +1547,23 @@ class JobsNotifier extends StateNotifier<JobsState> {
           );
         } finally {
           _detachedIds.remove(job.jobId);
-          unawaited(_ref.read(authProvider.notifier).refreshRuntimes(quiet: true));
+          if (ref.mounted) {
+            unawaited(
+              ref.read(authProvider.notifier).refreshRuntimes(quiet: true),
+            );
+          }
         }
       }());
     } catch (e) {
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             'Attach failed: ${maskSecrets(e.toString())}',
             level: AeroToastLevel.err,
           );
     }
   }
 
-  /// Run dry-run-first checkpoint inspection or cleanup (Drive REST v3 or Local).
   Future<void> runCheckpointAction({
-    required String location, // 'drive' | 'local'
+    required String location,
     required String directory,
     required String action,
     required String targetRunId,
@@ -1458,10 +1571,10 @@ class JobsNotifier extends StateNotifier<JobsState> {
   }) async {
     state = state.copyWith(checkpointBusy: true);
     try {
-      final svc = _ref.read(checkpointServiceProvider);
+      final svc = ref.read(checkpointServiceProvider);
       final CheckpointOperationResult res;
       if (location == 'drive') {
-        final drive = _ref.read(authProvider.notifier).requireDriveClient();
+        final drive = ref.read(authProvider.notifier).requireDriveClient();
         res = await svc.manageDriveCheckpoints(
           drive: drive,
           workDir: directory,
@@ -1477,21 +1590,23 @@ class JobsNotifier extends StateNotifier<JobsState> {
           confirmDelete: confirmDelete,
         );
       }
+      if (!ref.mounted) return;
       state = state.copyWith(
         checkpointBusy: false,
         checkpoints: res.entries,
         checkpointLog: res.log,
       );
-      _ref.read(toastProvider.notifier).show(
+      ref.read(toastProvider.notifier).show(
             res.deletedCount > 0
                 ? 'Deleted ${res.deletedCount} checkpoint folder(s).'
                 : 'Checkpoint scan complete (${res.entries.length} found).',
             level: AeroToastLevel.ok,
           );
     } catch (e) {
+      if (!ref.mounted) return;
       final msg = maskSecrets(e.toString());
       state = state.copyWith(checkpointBusy: false, checkpointLog: '[ERROR] $msg');
-      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+      ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
     }
   }
 
@@ -1503,6 +1618,12 @@ class JobsNotifier extends StateNotifier<JobsState> {
             .map((o) => (o['filename'] ?? '').toString())
             .where((s) => s.isNotEmpty)
             .toList();
+
+    if (res.state == 'succeeded') {
+      AeroSoundEngine.instance.play(AeroSoundCue.complete);
+    } else if (res.state == 'failed') {
+      AeroSoundEngine.instance.play(AeroSoundCue.warn);
+    }
 
     _updateJob(
       jobId,
@@ -1521,6 +1642,6 @@ class JobsNotifier extends StateNotifier<JobsState> {
   }
 }
 
-final jobsProvider = StateNotifierProvider<JobsNotifier, JobsState>(
-  (ref) => JobsNotifier(ref),
+final jobsProvider = NotifierProvider<JobsNotifier, JobsState>(
+  JobsNotifier.new,
 );

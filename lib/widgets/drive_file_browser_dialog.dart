@@ -132,7 +132,7 @@ class _DriveFileBrowserDialogState
         title: title,
         subtitle: widget.workDir,
         glyph: widget.dvdMode ? AeroGlyph.folderVideoTs : AeroGlyph.cloud,
-        elevated: true,
+        depth: AeroGlassDepth.floating,
         expandChild: true,
         trailing: AeroGelButton(
           label: 'Close',
@@ -189,14 +189,45 @@ class _DriveFileBrowserDialogState
             if (state.uploading || _stagingFolder) ...<Widget>[
               VfdSignalWell(
                 padding: const EdgeInsets.all(8),
-                child: VfdBarMeter(
-                  label: _stagingFolder
-                      ? 'STAGING VIDEO_TS FOLDER...'
-                      : 'UPLOADING ${state.uploadFilename}',
-                  valueText: _stagingFolder
-                      ? 'READING'
-                      : '${(state.uploadProgress * 100).round()}%',
-                  fraction: _stagingFolder ? 0.35 : state.uploadProgress,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            _stagingFolder
+                                ? 'STAGING VIDEO_TS FOLDER...'
+                                : 'UPLOADING ${state.uploadFilename}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: aeroMonoStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFA8D4F5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _stagingFolder
+                              ? 'READING'
+                              : '${(state.uploadProgress * 100).round()}%',
+                          style: aeroMonoStyle(
+                            fontSize: 10.4,
+                            fontWeight: FontWeight.w700,
+                            color: aero.vfdEmerald,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    AeroProgressBar(
+                      value: _stagingFolder ? 1.0 : state.uploadProgress,
+                      indeterminate: _stagingFolder,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 8),
@@ -229,7 +260,7 @@ class _DriveFileBrowserDialogState
                         : ListView.separated(
                             padding: EdgeInsets.zero,
                             itemCount: state.files.length,
-                            separatorBuilder: (_, __) => Container(
+                            separatorBuilder: (_, _) => Container(
                               height: 1,
                               color: aero.vfdBevelInner.withValues(alpha: 0.45),
                             ),

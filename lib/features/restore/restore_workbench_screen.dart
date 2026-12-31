@@ -88,7 +88,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     itemCount: cards.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 7),
+                    separatorBuilder: (_, _) => const SizedBox(width: 7),
                     itemBuilder: (_, i) => cards[i],
                   ),
                 );

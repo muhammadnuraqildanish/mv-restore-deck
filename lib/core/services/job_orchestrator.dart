@@ -41,10 +41,9 @@ class JobMonitorResult {
 class JobOrchestrator {
   JobOrchestrator({
     PayloadBundler? bundler,
-    Directory? configDirOverride,
+    this._configDirOverride,
     Uuid? uuid,
   })  : _bundler = bundler ?? const PayloadBundler(),
-        _configDirOverride = configDirOverride,
         _uuid = uuid ?? const Uuid();
 
   final PayloadBundler _bundler;

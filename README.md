@@ -1,4 +1,4 @@
-# MV Restore Deck — Video Restoration, Diffusion Upscaling & Frame Interpolation Pipeline (v3.1)
+# MV Restore Deck — Video Restoration, Diffusion Upscaling & Frame Interpolation Pipeline (v3.2)
 
 [![CI](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/ci.yml)
 [![Build Native Flutter Apps](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml/badge.svg)](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml)
@@ -10,10 +10,10 @@
 A modular, device-aware, resume-safe mastering studio for **90s/2000s music video & DVD restoration**, diffusion upscaling, and frame interpolation — engineered for **NVIDIA L4**, **A100 (40GB & 80GB)**, **H100 (80GB)**, and **Google Colab G4 (RTX PRO 6000 Blackwell 96GB)** GPUs, runnable natively on **Android (`.apk`), Windows (`.exe`), macOS (`.app`), Linux, and Google Colab**.
 
 Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `MyDrive/upscale/chunks/`):
-1. **Native Flutter Mastering Deck (`v3.1.0` — Android `.apk` / Windows / macOS / Linux — Zero Material, Zero WebView, Zero On-Device Python):**
-   - Built 100% from scratch on `package:flutter/widgets.dart` (`WidgetsApp`, zero Material Design framework) with Flutter's **Impeller GPU renderer** (60/120fps) and an authentic **Windows 7 DWM Aero Glass / Frutiger Aero** UI (**Win7 Aero Glass** crystal default & **Vista Smoked Aero** dark aurora, diagonal glass glare streaks, custom glossy 2000s vector icons, and Windows 7 Aero Glass Superbar taskbar).
+1. **Native Flutter Mastering Deck (`v3.2.0` — Android `.apk` / Windows / macOS / Linux — Zero Material, Zero WebView, Zero On-Device Python):**
+   - Built 100% from scratch on `package:flutter/widgets.dart` (`WidgetsApp`, zero Material framework) with Flutter's **Impeller GPU renderer** (60/120fps) and real-time **Optical Windows 7 DWM Aero Glass** (`ImageFilter.shader` live-pixel refraction + RGB chromatic dispersion, unified 3D tilt/cursor/scroll light rig, directional anisotropic bevels, animated Win7 progress sheen, live peak-hold VFD meters, and optional 2000s Aero crystal sound effects).
    - Bundles all 12 intact `pipeline/*.py` modules as assets, packs them into an in-memory `.tar.gz` in pure Dart, supports full **`VIDEO_TS` folder import** (Desktop directory picker, Android 11+ SAF staging, Google Drive folder browse/upload, and drag-and-drop), and controls Google Colab Public API `v1beta`, Jupyter WebSockets, and Drive REST v3 natively.
-   - Download prebuilt binaries from [**GitHub Releases**](https://github.com/muhammadnuraqildanish/mv-restore-deck/releases): `MV_Restore_Deck_Android_v3.1.0.apk`, `MV_Restore_Deck_Windows_x64.zip`, `MV_Restore_Deck_macOS.app.zip`, and `MV_Restore_Deck_Linux_x64.tar.gz`.
+   - Download prebuilt binaries from [**GitHub Releases**](https://github.com/muhammadnuraqildanish/mv-restore-deck/releases): `MV_Restore_Deck_Android_v3.2.0.apk`, `MV_Restore_Deck_Windows_x64.zip`, `MV_Restore_Deck_macOS.app.zip`, and `MV_Restore_Deck_Linux_x64.tar.gz`.
 2. **Headless Google Colab Public API CLI & Legacy `.pyz` (`v2.2`+):** Run from your terminal using `python -m pipeline.colab_api` (or `python colab_api_run.py` or `mv_restore_deck.pyz cli ...`) with **server-side GPU queue waiting (`operations:wait`)**, **automatic GPU fallback ladders (`G4,A100,L4,T4`)**, **Google Drive REST API mode**, and **Local PC upload/download mode**.
 3. **Colab Browser Notebook:** Open [`combo_b_video_pipeline.ipynb`](combo_b_video_pipeline.ipynb) directly in Google Colab — all **12** modular `pipeline/*.py` source files are bundled inside Cell 1 and unpacked automatically into `/content/video_pipeline/pipeline/`.
 

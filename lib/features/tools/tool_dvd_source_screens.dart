@@ -52,7 +52,7 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
   void _consumeDroppedDvd() {
     final dropped = ref.read(droppedDvdSourceProvider);
     if (dropped != null && dropped.isNotEmpty) {
-      ref.read(droppedDvdSourceProvider.notifier).state = null;
+      ref.read(droppedDvdSourceProvider.notifier).setPath(null);
       _applyLocalPath(dropped);
     }
   }
@@ -247,6 +247,27 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
                   ],
                 ],
               ),
+              if (_stagingAndroidFolder) ...<Widget>[
+                const SizedBox(height: 9),
+                VfdSignalWell(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(
+                        'STAGING VIDEO_TS FOLDER FROM ANDROID STORAGE...',
+                        style: aeroMonoStyle(
+                          fontSize: 10.2,
+                          fontWeight: FontWeight.w600,
+                          color: aero.vfdCyan,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      const AeroProgressBar(value: 1.0, indeterminate: true),
+                    ],
+                  ),
+                ),
+              ],
               if (folderInfo != null) ...<Widget>[
                 const SizedBox(height: 9),
                 VfdSignalWell(

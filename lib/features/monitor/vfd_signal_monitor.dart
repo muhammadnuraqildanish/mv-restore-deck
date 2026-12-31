@@ -55,7 +55,11 @@ class VfdSignalMonitor extends ConsumerWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  AeroStatusLed(color: statusLed, size: 9),
+                  AeroStatusLed(
+                    color: statusLed,
+                    size: 9.5,
+                    pulse: jobs.runningCount > 0 || hasBlocker,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

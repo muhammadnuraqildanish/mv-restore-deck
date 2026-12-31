@@ -64,11 +64,11 @@ class _MvRestoreDeckAppState extends ConsumerState<MvRestoreDeckApp> {
     NativeBridge.instance.initShortcutListener((String action) {
       switch (action) {
         case 'quick_restore':
-          ref.read(activeModuleProvider.notifier).state = StudioModule.restore;
+          ref.read(activeModuleProvider.notifier).select(StudioModule.restore);
         case 'active_jobs':
-          ref.read(activeModuleProvider.notifier).state = StudioModule.jobs;
+          ref.read(activeModuleProvider.notifier).select(StudioModule.jobs);
         case 'stop_all_gpus':
-          ref.read(activeModuleProvider.notifier).state = StudioModule.colab;
+          ref.read(activeModuleProvider.notifier).select(StudioModule.colab);
           ref.read(authProvider.notifier).stopAllRuntimes();
       }
     });
@@ -106,7 +106,7 @@ class _MvRestoreDeckAppState extends ConsumerState<MvRestoreDeckApp> {
         ) {
           return PageRouteBuilder<T>(
             settings: routeSettings,
-            pageBuilder: (ctx, _, __) => builder(ctx),
+            pageBuilder: (ctx, _, _) => builder(ctx),
           );
         },
         builder: (context, child) {

@@ -69,6 +69,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                             ? AeroLedColor.red
                             : AeroLedColor.amber,
                 size: 9.5,
+                pulse: selected != null && selected.isActive,
               ),
               const SizedBox(width: 7),
               AeroGelButton(
@@ -124,7 +125,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                   ],
                 ),
                 const SizedBox(height: 9),
-                if (selected.totalChunks > 0)
+                if (selected.totalChunks > 0 || selected.isActive)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
                     child: Column(
@@ -134,7 +135,9 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: <Widget>[
                             Text(
-                              'Restoration Chunk Progress',
+                              selected.totalChunks > 0
+                                  ? 'Restoration Chunk Progress'
+                                  : 'Colab Runtime Active (${selected.state.toUpperCase()})',
                               style: aeroUiStyle(
                                 fontSize: 11.4,
                                 fontWeight: FontWeight.w600,
@@ -142,7 +145,9 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                               ),
                             ),
                             Text(
-                              '${selected.completedChunks} / ${selected.totalChunks}',
+                              selected.totalChunks > 0
+                                  ? '${selected.completedChunks} / ${selected.totalChunks}'
+                                  : 'LIVE',
                               style: aeroMonoStyle(
                                 fontSize: 11.4,
                                 fontWeight: FontWeight.w700,
@@ -153,7 +158,10 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                         ),
                         const SizedBox(height: 4),
                         AeroProgressBar(
-                          value: selected.completedChunks / selected.totalChunks,
+                          value: selected.totalChunks > 0
+                              ? selected.completedChunks / selected.totalChunks
+                              : 1.0,
+                          indeterminate: selected.totalChunks == 0,
                         ),
                       ],
                     ),
