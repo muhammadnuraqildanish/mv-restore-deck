@@ -1,4 +1,4 @@
-name: CI — Validate Pipeline, Notebook & Cross-Platform Executables
+name: CI — Validate Flutter App, Python Payload & Colab Notebook
 
 on:
   push:
@@ -8,8 +8,26 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate:
-    name: Validate (${{ matrix.os }} · Python ${{ matrix.python-version }})
+  flutter-validate:
+    name: Flutter Analyze & Unit/Widget Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve Dart/Flutter packages
+        run: flutter pub get
+      - name: Static analysis (zero warnings)
+        run: flutter analyze
+      - name: Run Dart domain, cloud service & Aero UI widget tests
+        run: flutter test
+
+  validate-python-payload:
+    name: Validate Remote Payload (${{ matrix.os }} · Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,7 +44,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check frontend JavaScript syntax
+      - name: Check legacy web_gui JS syntax
         run: |
           node --check web_gui/app.js
           node --check web_gui/sw.js
@@ -34,5 +52,5 @@ jobs:
         run: python -W error build_notebook.py
       - name: Build universal .pyz executable & OS launchers
         run: python -W error build_executables.py
-      - name: Run full validation suite
+      - name: Run full Python pipeline & notebook validation suite
         run: python -W error validate_pipeline.py

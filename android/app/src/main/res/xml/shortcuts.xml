@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_restore"
+        android:enabled="true"
+        android:icon="@drawable/ic_aero_orb"
+        android:shortcutShortLabel="@string/shortcut_quick_restore_short"
+        android:shortcutLongLabel="@string/shortcut_quick_restore_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.mvrestore.mv_restore_deck"
+            android:targetClass="io.mvrestore.mv_restore_deck.MainActivity">
+            <extra android:name="mv_shortcut_action" android:value="quick_restore" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="active_jobs"
+        android:enabled="true"
+        android:icon="@drawable/ic_aero_orb"
+        android:shortcutShortLabel="@string/shortcut_active_jobs_short"
+        android:shortcutLongLabel="@string/shortcut_active_jobs_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.mvrestore.mv_restore_deck"
+            android:targetClass="io.mvrestore.mv_restore_deck.MainActivity">
+            <extra android:name="mv_shortcut_action" android:value="active_jobs" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="stop_all_gpus"
+        android:enabled="true"
+        android:icon="@drawable/ic_aero_orb"
+        android:shortcutShortLabel="@string/shortcut_stop_gpus_short"
+        android:shortcutLongLabel="@string/shortcut_stop_gpus_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.mvrestore.mv_restore_deck"
+            android:targetClass="io.mvrestore.mv_restore_deck.MainActivity">
+            <extra android:name="mv_shortcut_action" android:value="stop_all_gpus" />
+        </intent>
+    </shortcut>
+</shortcuts>

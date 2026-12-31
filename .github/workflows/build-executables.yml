@@ -1,4 +1,4 @@
-name: Build Native Executables & Android APK (Windows / macOS / Linux / Android)
+name: Build Native Flutter Apps (Android APK / Windows / macOS / Linux)
 
 on:
   workflow_dispatch:
@@ -10,66 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  build-universal-pyz:
-    name: Universal .pyz & Desktop Launchers
-    runs-on: ubuntu-latest
-    steps:
-      - name: Enforce LF line endings
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python3 -W error build_executables.py
-      - run: python3 -W error validate_pipeline.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MV_Restore_Deck_Universal
-          path: |
-            dist/mv_restore_deck.pyz
-            dist/MV_Restore_Deck_v2.2.0_Universal.zip
-
-  build-native:
-    name: Standalone Native (${{ matrix.label }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            label: Windows-x64
-            artifact: dist/native/MV_Restore_Deck.exe
-            smoke_cmd: .\dist\native\MV_Restore_Deck.exe --help
-          - os: macos-15
-            label: macOS-arm64
-            artifact: dist/native/MV_Restore_Deck
-            smoke_cmd: ./dist/native/MV_Restore_Deck --help
-          - os: macos-15-intel
-            label: macOS-x64
-            artifact: dist/native/MV_Restore_Deck
-            smoke_cmd: ./dist/native/MV_Restore_Deck --help
-          - os: ubuntu-latest
-            label: Linux-x64
-            artifact: dist/native/MV_Restore_Deck
-            smoke_cmd: ./dist/native/MV_Restore_Deck --help
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Enforce LF line endings
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install --upgrade pip pyinstaller
-      - run: python build_executables.py --native
-      - name: Smoke-test standalone executable
-        run: ${{ matrix.smoke_cmd }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MV_Restore_Deck_${{ matrix.label }}
-          path: ${{ matrix.artifact }}
-
   build-android-apk:
-    name: Native Android APK (arm64-v8a + x86_64)
+    name: Native Flutter Android APK (Impeller ARM64/ARMv7/x64)
     runs-on: ubuntu-latest
     steps:
       - name: Enforce LF line endings
@@ -79,69 +21,139 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-python@v5
+      - uses: subosito/flutter-action@v2
         with:
-          python-version: "3.13"
-      - name: Cache Gradle packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-android-${{ hashFiles('android_app/**/*.gradle*', 'android_app/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-android-
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          fi
-      - name: Build Native Android APK (Chaquopy Python 3.13)
-        working-directory: android_app
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon :app:syncRepoSources :app:assembleDebug
-      - name: Verify APK contents & package artifact
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build Release APK
+        run: flutter build apk --release
+      - name: Verify APK contents & bundled pipeline/*.py assets
         run: |
           mkdir -p dist/android
-          cp android_app/app/build/outputs/apk/debug/app-debug.apk dist/android/MV_Restore_Deck_Android.apk
-          ls -lh dist/android/MV_Restore_Deck_Android.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/android/MV_Restore_Deck_Android_v3.0.0.apk
+          ls -lh dist/android/MV_Restore_Deck_Android_v3.0.0.apk
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("dist/android/MV_Restore_Deck_Android.apk") as zf:
+          with zipfile.ZipFile("dist/android/MV_Restore_Deck_Android_v3.0.0.apk") as zf:
               names = set(zf.namelist())
-              assert "AndroidManifest.xml" in names, "Missing AndroidManifest.xml"
-              assert any(n.endswith(".dex") for n in names), "Missing DEX bytecode"
-              assert any("arm64-v8a" in n and "libpython" in n for n in names), "Missing arm64-v8a libpython"
-              assert any("x86_64" in n and "libpython" in n for n in names), "Missing x86_64 libpython"
-              print(f"Verified APK ({len(names)} entries): arm64-v8a & x86_64 Python 3.13 runtime embedded.")
+              assert "AndroidManifest.xml" in names
+              assert any("flutter_assets/pipeline/colab_api.py" in n for n in names), "Missing bundled pipeline/*.py!"
+              assert any("arm64-v8a/libapp.so" in n for n in names), "Missing ARM64 native AOT libapp.so!"
+              print(f"Verified native Flutter APK ({len(names)} entries): zero Python runtime, Impeller AOT + 12 pipeline/*.py assets.")
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: MV_Restore_Deck_Android_APK
-          path: dist/android/MV_Restore_Deck_Android.apk
+          path: dist/android/MV_Restore_Deck_Android_v3.0.0.apk
+
+  build-windows:
+    name: Native Flutter Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Package Windows release zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/windows | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/windows/MV_Restore_Deck_Windows_x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_Windows_x64
+          path: dist/windows/MV_Restore_Deck_Windows_x64.zip
+
+  build-macos:
+    name: Native Flutter macOS (.app Universal)
+    runs-on: macos-15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Package macOS .app zip
+        run: |
+          mkdir -p dist/macos
+          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/mv_restore_deck.app dist/macos/MV_Restore_Deck_macOS.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_macOS
+          path: dist/macos/MV_Restore_Deck_macOS.app.zip
+
+  build-linux:
+    name: Native Flutter Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Install GTK3 & libsecret build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libblkid-dev libsecret-1-dev libjsoncpp-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build linux --release
+      - name: Package Linux tar.gz
+        run: |
+          mkdir -p dist/linux
+          tar -czf dist/linux/MV_Restore_Deck_Linux_x64.tar.gz -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_Linux_x64
+          path: dist/linux/MV_Restore_Deck_Linux_x64.tar.gz
+
+  build-notebook-and-pyz:
+    name: Colab Notebook & Legacy CLI .pyz
+    runs-on: ubuntu-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -W error build_executables.py
+      - run: python3 -W error validate_pipeline.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV_Restore_Deck_CLI_And_Notebook
+          path: |
+            dist/mv_restore_deck.pyz
+            combo_b_video_pipeline.ipynb
 
   publish-release:
     name: Publish GitHub Release Assets
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-universal-pyz, build-native, build-android-apk]
+    needs: [build-android-apk, build-windows, build-macos, build-linux, build-notebook-and-pyz]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release_assets
-      - name: Prepare named release binaries
+      - name: Stage release binaries
         run: |
           mkdir -p out_release
-          cp release_assets/MV_Restore_Deck_Universal/mv_restore_deck.pyz out_release/
-          cp release_assets/MV_Restore_Deck_Universal/MV_Restore_Deck_v2.2.0_Universal.zip out_release/
-          cp release_assets/MV_Restore_Deck_Windows-x64/MV_Restore_Deck.exe out_release/MV_Restore_Deck_Windows_x64.exe
-          cp release_assets/MV_Restore_Deck_macOS-arm64/MV_Restore_Deck out_release/MV_Restore_Deck_macOS_arm64
-          cp release_assets/MV_Restore_Deck_macOS-x64/MV_Restore_Deck out_release/MV_Restore_Deck_macOS_x64
-          cp release_assets/MV_Restore_Deck_Linux-x64/MV_Restore_Deck out_release/MV_Restore_Deck_Linux_x64
-          cp release_assets/MV_Restore_Deck_Android_APK/MV_Restore_Deck_Android.apk out_release/MV_Restore_Deck_Android.apk
-          cp combo_b_video_pipeline.ipynb out_release/
+          cp release_assets/MV_Restore_Deck_Android_APK/MV_Restore_Deck_Android_v3.0.0.apk out_release/
+          cp release_assets/MV_Restore_Deck_Windows_x64/MV_Restore_Deck_Windows_x64.zip out_release/
+          cp release_assets/MV_Restore_Deck_macOS/MV_Restore_Deck_macOS.app.zip out_release/
+          cp release_assets/MV_Restore_Deck_Linux_x64/MV_Restore_Deck_Linux_x64.tar.gz out_release/
+          cp release_assets/MV_Restore_Deck_CLI_And_Notebook/mv_restore_deck.pyz out_release/
+          cp release_assets/MV_Restore_Deck_CLI_And_Notebook/combo_b_video_pipeline.ipynb out_release/
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

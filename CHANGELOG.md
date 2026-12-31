@@ -2,6 +2,21 @@
 
 All notable changes to **MV Restore Deck / Video Restoration Pipeline** are documented in this file.
 
+## [3.0.0] — Native Flutter (Dart) Rebase & 2000s-Modern Frutiger Aero Mastering Deck
+
+### Added
+- **Native Cross-Platform Flutter (Dart) App (`lib/`, `android/`, `windows/`, `macos/`, `linux/`):**
+  - Rebased from Python stdlib Web GUI + Chaquopy/PyInstaller into native ARM64/x64 machine code powered by Flutter's **Impeller GPU renderer** (60/120fps, instant cold start, **zero WebView**, **zero on-device Python runtime**).
+  - Keeps all **12 `pipeline/*.py` modules 100% intact** as Flutter assets, packed into an in-memory `.tar.gz` directly in Dart (`PayloadBundler`) and uploaded to Google Colab VMs with 100% checkpoint & notebook compatibility (`MyDrive/upscale/chunks/`).
+- **Pure-Dart Control Plane & Domain Engine (`lib/core/`):**
+  - Full pure-Dart ports of OAuth 2.0 PKCE (Desktop loopback HTTP server & Android Chrome Custom Tabs `mvrestoredeck://oauth-done`), Desktop `gcloud` ADC + `X-Goog-User-Project`, Google Colab Public API `v1beta` (`operations:wait`, idempotent UUID4 `requestId`, GPU fallback ladders), Jupyter Runtime Proxy HTTPS + RFC 6455 TLS WebSocket with ~1-hour proxy token auto-refresh, Google Drive REST API v3, 24 MiB chunked Local uploads, 32 MiB Range-resumable downloads, exact divisible-by-128 resolution math, GPU auto-tuning & L4 53 GiB RAM OOM guardrails, and strict post-verification `DELETE /v1beta/{runtime}` teardown.
+- **2000s-Modern Frutiger Aero / Windows Aero Glass Design System (`lib/theme/`, `lib/widgets/`):**
+  - Strictly `useMaterial3: false` — bespoke translucent frosted glass panels (`AeroGlassPanel`), Impeller GLSL aurora backdrop (`assets/shaders/aero_aurora.frag`), split-horizon glossy gel buttons (`AeroGelButton`), luminous status LEDs (`AeroStatusLed`), recessed VFD broadcast telemetry wells (`VfdSignalWell`), bundled `Inter` + `JetBrains Mono` fonts, switchable **Aero Obsidian** (dark smoked glass) & **Aero Crystal** (light sky glass) themes, and Glass Quality selector (`Full Aero Glass` / `Balanced` / `Low-GPU Solid`).
+  - 4-breakpoint adaptive shell (`Ultrawide`, `Desktop`, `Tablet`, `Phone`) with all **8 Studio Modules**: Restore Workbench, Jobs & Checkpoints, Tool 0 (DVD Ripper), Tool 1 (720×480 Source Fix), Tool 2 (MV Cleanup & QC), Tool 3 (Compare), Tool 4 (Audio Studio), and Colab API & Runtimes.
+- **Native Platform Integrations & GitHub Actions Release Pipeline:**
+  - Android 12+ SplashScreen API, Predictive Back, Edge-to-Edge transparent bars, Kotlin `JobForegroundService` (`dataSync`) persistent chunk-progress notifications, native Sharesheet, haptics, and Launcher App Shortcuts (*Quick Restore*, *Active Jobs*, *Stop All GPUs*).
+  - Desktop drag-and-drop media input, `Alt+1..8` module shortcuts, and automated GitHub Actions builds for **Android `.apk`**, **Windows x64 `.zip`**, **macOS `.app.zip`**, and **Linux x64 `.tar.gz`** alongside `combo_b_video_pipeline.ipynb` and CLI `.pyz`.
+
 ## [2.2.0] — Cross-Platform Studio Web GUI, Executables, Android Support & Colab Public API
 
 ### Added

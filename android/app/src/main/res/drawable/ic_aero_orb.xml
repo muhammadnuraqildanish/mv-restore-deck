@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer obsidian glass bezel -->
+    <path
+        android:fillColor="#0E2034"
+        android:pathData="M54,14a40,40 0 1,0 0,80a40,40 0 1,0 0,-80z" />
+    <!-- Luminous Aero Aqua glass orb -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <!-- Upper meniscus specular reflection -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M24,44 C26,24 42,20 54,20 C66,20 82,24 84,44 C72,38 36,38 24,44 Z" />
+    <!-- Crisp aqua phosphor core glyph -->
+    <path
+        android:fillColor="#E0F7FF"
+        android:pathData="M43,39 L43,69 L69,54 Z" />
+</vector>

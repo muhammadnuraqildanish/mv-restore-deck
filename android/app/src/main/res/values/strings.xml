@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MV Restore Deck</string>
+    <string name="shortcut_quick_restore_short">Quick Restore</string>
+    <string name="shortcut_quick_restore_long">Open Restore Workbench</string>
+    <string name="shortcut_active_jobs_short">Active Jobs</string>
+    <string name="shortcut_active_jobs_long">Live VFD Job Console</string>
+    <string name="shortcut_stop_gpus_short">Stop All GPUs</string>
+    <string name="shortcut_stop_gpus_long">Stop All Active Colab GPUs</string>
+</resources>

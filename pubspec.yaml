@@ -1,0 +1,76 @@
+name: mv_restore_deck
+description: "MV Restore Deck v3.0.0 — Native 2000s-Modern Frutiger Aero Mastering Deck for Google Colab Video Restoration"
+publish_to: 'none'
+version: 3.0.0+300
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  flutter_riverpod: ^2.6.1
+  http: ^1.3.0
+  web_socket_channel: ^3.0.2
+  archive: ^4.0.4
+  flutter_secure_storage: ^11.0.0
+  file_picker: ^13.6.3
+  url_launcher: ^6.3.1
+  path_provider: ^2.1.5
+  share_plus: ^13.0.0
+  shared_preferences: ^2.5.2
+  uuid: ^4.5.1
+  path: ^1.9.1
+  crypto: ^3.0.6
+  desktop_drop: ^0.7.0
+  flutter_custom_tabs: ^2.1.0
+  app_links: ^7.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Remote Python execution payload (12 intact modules packed in-memory into .tar.gz)
+    - pipeline/__init__.py
+    - pipeline/colab_api.py
+    - pipeline/config.py
+    - pipeline/dvd_tools.py
+    - pipeline/encoding.py
+    - pipeline/gpu.py
+    - pipeline/interpolators.py
+    - pipeline/media_tools.py
+    - pipeline/mv_tools.py
+    - pipeline/runner.py
+    - pipeline/upscalers.py
+    - pipeline/web_gui.py
+
+  shaders:
+    - assets/shaders/aero_aurora.frag
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700

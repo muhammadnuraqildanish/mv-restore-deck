@@ -1,29 +1,31 @@
-# MV Restore Deck — Video Restoration, Diffusion Upscaling & Frame Interpolation Pipeline (v2.2)
+# MV Restore Deck — Video Restoration, Diffusion Upscaling & Frame Interpolation Pipeline (v3.0)
 
 [![CI](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/ci.yml)
-[![Build Executables](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml/badge.svg)](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml)
+[![Build Native Flutter Apps](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml/badge.svg)](https://github.com/muhammadnuraqildanish/mv-restore-deck/actions/workflows/build-executables.yml)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhammadnuraqildanish/mv-restore-deck/blob/main/combo_b_video_pipeline.ipynb)
+![Flutter 3.50+](https://img.shields.io/badge/flutter-3.50%2B-02569B)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4ec48b.svg)](LICENSE)
 
-A modular, device-aware, resume-safe mastering studio for **90s/2000s music video & DVD restoration**, diffusion upscaling, and frame interpolation — engineered for **NVIDIA L4**, **A100 (40GB & 80GB)**, **H100 (80GB)**, and **Google Colab G4 (RTX PRO 6000 Blackwell 96GB)** GPUs, runnable on **Windows, macOS, Linux, Android, and Google Colab**.
+A modular, device-aware, resume-safe mastering studio for **90s/2000s music video & DVD restoration**, diffusion upscaling, and frame interpolation — engineered for **NVIDIA L4**, **A100 (40GB & 80GB)**, **H100 (80GB)**, and **Google Colab G4 (RTX PRO 6000 Blackwell 96GB)** GPUs, runnable natively on **Android (`.apk`), Windows (`.exe`), macOS (`.app`), Linux, and Google Colab**.
 
 Run it **any** way you prefer (all sharing 100% interchangeable checkpoints in `MyDrive/upscale/chunks/`):
-1. **Native Android App (`.apk` — Zero Termux!) & Cross-Platform Executables (`v2.2.0` — Windows / macOS / Linux / Android):**
-   - **Android:** Install `MV_Restore_Deck_Android.apk` (built natively in [`android_app/`](android_app/) with embedded CPython 3.13 via Chaquopy + native WebView + Foreground Service + Chrome OAuth return) — no Termux or terminal setup required!
-   - **Desktop:** Run `python build_executables.py` → launch `dist/mv_restore_deck.pyz` (or double-click OS launchers / standalone `.exe`, macOS, Linux binaries, or `python colab_api_gui.py`) to open **MV Restore Deck** — a 2000s-inspired modern mastering UI adapting automatically across Ultrawide, Desktop, Tablet, and Handheld Phone.
-2. **Headless Google Colab Public API CLI (`v2.2.0`):** Run from your terminal using `python -m pipeline.colab_api` (or `python colab_api_run.py` or `mv_restore_deck.pyz cli ...`) with **server-side GPU queue waiting (`operations:wait`)**, **automatic GPU fallback ladders (`G4,A100,L4,T4`)**, **Google Drive REST API mode**, and **Local PC upload/download mode**.
+1. **Native Flutter Mastering Deck (`v3.0.0` — Android `.apk` / Windows / macOS / Linux — Zero WebView, Zero On-Device Python):**
+   - Compiled natively to ARM64/x64 machine code with Flutter's **Impeller GPU renderer** (60/120fps) and a bespoke **2000s-Modern Frutiger Aero / Windows Aero Glass** UI (**Aero Obsidian** dark smoked glass & **Aero Crystal** light sky glass, `useMaterial3: false`).
+   - Bundles all 12 intact `pipeline/*.py` modules as assets, packs them into an in-memory `.tar.gz` in pure Dart, and controls Google Colab Public API `v1beta`, Jupyter WebSockets, and Drive REST v3 directly from the native app.
+   - Download prebuilt binaries from [**GitHub Releases**](https://github.com/muhammadnuraqildanish/mv-restore-deck/releases): `MV_Restore_Deck_Android_v3.0.0.apk`, `MV_Restore_Deck_Windows_x64.zip`, `MV_Restore_Deck_macOS.app.zip`, and `MV_Restore_Deck_Linux_x64.tar.gz`.
+2. **Headless Google Colab Public API CLI & Legacy `.pyz` (`v2.2`+):** Run from your terminal using `python -m pipeline.colab_api` (or `python colab_api_run.py` or `mv_restore_deck.pyz cli ...`) with **server-side GPU queue waiting (`operations:wait`)**, **automatic GPU fallback ladders (`G4,A100,L4,T4`)**, **Google Drive REST API mode**, and **Local PC upload/download mode**.
 3. **Colab Browser Notebook:** Open [`combo_b_video_pipeline.ipynb`](combo_b_video_pipeline.ipynb) directly in Google Colab — all **12** modular `pipeline/*.py` source files are bundled inside Cell 1 and unpacked automatically into `/content/video_pipeline/pipeline/`.
 
 ### Documentation Index
 
 | Guide | What It Covers |
 | :--- | :--- |
-| [**Web GUI, Executables & Native Android APK Guide**](docs/WEB_GUI_AND_EXECUTABLES.md) | Native Android `.apk` (zero Termux), universal `.pyz`, Windows/macOS/Linux launchers, `--lan` Wi-Fi Companion mode, PyInstaller native builds, and all 8 Studio modules |
+| [**Web GUI, Executables & Native Android APK Guide**](docs/WEB_GUI_AND_EXECUTABLES.md) | Native Android `.apk` (zero Termux), universal `.pyz`, Windows/macOS/Linux launchers, `--lan` Wi-Fi Companion mode, native builds, and all 8 Studio modules |
 | [**Colab Public API Setup Guide**](docs/COLAB_API_SETUP.md) | 3-step GCP OAuth 2.0 PKCE & `gcloud` ADC setup, Drive vs Local storage modes, GPU fallback ladders, `attach`, and safe auto-disconnect |
 | [**90s/2000s MV & DVD Restoration Workflow**](docs/RESTORATION_WORKFLOW.md) | Step-by-step mastering order: DVD ripping, solving `720×480` IVTC/SAR, VHS/MTV cleanup, FlashVSR+ vs SeedVR2, 35mm grain, and studio FLAC FFT sync |
 | [**Multi-GPU Auto-Tuning & Guardrails**](docs/GPU_TUNING_GUIDE.md) | Full tuning table for G4 (96GB), H100 (80GB), A100 (80GB/40GB), L4 (24GB + RAM OOM guardrail), and T4 + preset matrix |
-| [**Changelog**](CHANGELOG.md) & [**Contributing**](CONTRIBUTING.md) | Release history (`v2.0.0` → `v2.2.0`) and local developer/test invariants |
+| [**Changelog**](CHANGELOG.md) & [**Contributing**](CONTRIBUTING.md) | Release history (`v2.0.0` → `v3.0.0`) and local developer/test invariants |
 
 > **Saved Release Archives:**
 > - Frozen **v2.1** release: [`combo_b_video_pipeline_v2.1.ipynb`](combo_b_video_pipeline_v2.1.ipynb) and [`saved_versions/v2.1/`](saved_versions/v2.1/)
