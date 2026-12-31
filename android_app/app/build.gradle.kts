@@ -36,8 +36,8 @@ android {
         applicationId = "io.mvrestore.deck"
         minSdk = 24
         targetSdk = 35
-        versionCode = 220
-        versionName = "2.2.0"
+        versionCode = 221
+        versionName = "2.2.1"
 
         ndk {
             // 64-bit ABIs required for Python 3.13 & Android 15/16 16 KB page-size compliance
