@@ -1,19 +1,25 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../core/domain/cli_builder.dart';
+import '../../core/domain/dvd_folder_resolver.dart';
+import '../../state/native_bridge.dart';
 import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/drive_file_browser_dialog.dart';
 import '../../widgets/vfd_signal_well.dart';
 
-/// Module 3 — Tool 0 · DVD Ripper (VIDEO_TS / .iso -> lossless .mkv + chapter split).
+/// Module 3 — Tool 0 · DVD Ripper (Full VIDEO_TS folder import + .iso -> lossless .mkv).
 class ToolDvdScreen extends ConsumerStatefulWidget {
   const ToolDvdScreen({super.key});
 
@@ -34,11 +40,38 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
   String _audioTrackIndex = '';
   String _outputSubdir = '';
   String _dryRunCli = '';
+  bool _stagingAndroidFolder = false;
+  LocalDvdFolderInfo? _detectedFolder;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_consumeDroppedDvd);
+  }
+
+  void _consumeDroppedDvd() {
+    final dropped = ref.read(droppedDvdSourceProvider);
+    if (dropped != null && dropped.isNotEmpty) {
+      ref.read(droppedDvdSourceProvider.notifier).state = null;
+      _applyLocalPath(dropped);
+    }
+  }
+
+  void _applyLocalPath(String path) {
+    final info = inspectLocalDvdPath(path);
+    setState(() {
+      _storage = 'local';
+      _sourcePath = info?.resolvedDir.path ?? path;
+      _detectedFolder = info;
+    });
+  }
 
   Map<String, dynamic> _buildParams() {
     final idxTrim = _audioTrackIndex.trim();
     return <String, dynamic>{
-      'source_path': _sourcePath.trim().isEmpty ? 'auto_find_dvd' : _sourcePath.trim(),
+      'source_path': _sourcePath.trim().isEmpty
+          ? 'auto_find_dvd'
+          : _sourcePath.trim(),
       'action': _action,
       'titles': _titles.trim().isEmpty ? 'all' : _titles.trim(),
       'min_duration_sec': int.tryParse(_minDuration.trim()) ?? 60,
@@ -50,181 +83,282 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
     };
   }
 
-  Future<void> _pickLocalSource() async {
+  /// Native cross-platform VIDEO_TS folder picker:
+  /// - Windows / macOS / Linux: `FilePicker.pickDirectory()` -> `uri.toFilePath()`
+  /// - Android 11+ Scoped Storage: `FilePicker.pickDirectory()` -> SAF `content://`
+  ///   tree URI staged seamlessly via `NativeBridge.stageAndroidDirectoryUri()`.
+  Future<void> _pickVideoTsFolder() async {
+    try {
+      final uri = await FilePicker.pickDirectory(
+        dialogTitle: 'Select VIDEO_TS or DVD Root Folder',
+      );
+      if (uri == null) return;
+
+      String? localPath;
+      if (!kIsWeb && Platform.isAndroid && uri.scheme == 'content') {
+        setState(() => _stagingAndroidFolder = true);
+        try {
+          localPath = await NativeBridge.instance.stageAndroidDirectoryUri(
+            uri.toString(),
+          );
+        } finally {
+          if (mounted) setState(() => _stagingAndroidFolder = false);
+        }
+      } else if (uri.scheme == 'file') {
+        localPath = uri.toFilePath();
+      } else {
+        localPath = uri.toString();
+      }
+
+      if (localPath == null || localPath.isEmpty || !mounted) return;
+      final info = inspectLocalDvdDirectory(Directory(localPath));
+      setState(() {
+        _storage = 'local';
+        _sourcePath = info?.resolvedDir.path ?? localPath!;
+        _detectedFolder = info;
+      });
+      if (info != null && info.isValidVideoTs) {
+        ref.read(toastProvider.notifier).show(
+              'Imported ${info.summaryLine}',
+              level: AeroToastLevel.ok,
+            );
+      } else {
+        ref.read(toastProvider.notifier).show(
+              'Folder selected, but no .IFO/.VOB files were detected inside. Verify you picked VIDEO_TS or its parent DVD folder.',
+              level: AeroToastLevel.warn,
+            );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _stagingAndroidFolder = false);
+      ref.read(toastProvider.notifier).show(
+            'Could not import VIDEO_TS folder: $e',
+            level: AeroToastLevel.err,
+          );
+    }
+  }
+
+  Future<void> _pickIsoOrVobFile() async {
     final files = await FilePicker.pickFiles();
     if (files.isEmpty) return;
     final path = files.first.path;
-    if (path != null && path.isNotEmpty) {
-      setState(() {
-        _storage = 'local';
-        _sourcePath = path;
-      });
+    if (path != null && path.isNotEmpty && mounted) {
+      _applyLocalPath(path);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final form = ref.watch(restoreFormProvider);
+    final aero = AeroThemeData.of(context);
+    ref.listen<String?>(droppedDvdSourceProvider, (_, next) {
+      if (next != null && next.isNotEmpty) {
+        _consumeDroppedDvd();
+      }
+    });
+
+    final folderInfo =
+        _storage == 'local' ? (_detectedFolder ?? inspectLocalDvdPath(_sourcePath)) : null;
+
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         AeroGlassPanel(
           title: 'Tool 0 · DVD Ripper & Chapter Splitter',
-          subtitle: 'Lossless VIDEO_TS / .iso -> .mkv remux, chapter split & timestamp repair (runs on cheap CPU High-RAM)',
-          icon: Icons.album_rounded,
+          subtitle: 'Lossless VIDEO_TS folder / .iso -> .mkv remux & chapter split',
+          glyph: AeroGlyph.dvdDisc,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _storage,
-                segments: const <({String value, String label, IconData? icon})>[
-                  (value: 'drive', label: 'Google Drive', icon: Icons.add_to_drive_rounded),
-                  (value: 'local', label: 'Local File / ISO', icon: Icons.sd_storage_rounded),
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
+                  (
+                    value: 'drive',
+                    label: 'Google Drive',
+                    glyph: AeroGlyph.cloud,
+                  ),
+                  (
+                    value: 'local',
+                    label: 'Local Folder / ISO',
+                    glyph: AeroGlyph.folderVideoTs,
+                  ),
                 ],
                 onChanged: (v) => setState(() => _storage = v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'DVD Source (VIDEO_TS folder, .iso, or auto_find_dvd)',
                 value: _sourcePath,
                 mono: true,
-                onChanged: (v) => setState(() => _sourcePath = v),
-                trailing: _storage == 'drive'
-                    ? AeroGelButton(
-                        label: 'Drive',
-                        icon: Icons.cloud_queue_rounded,
-                        variant: AeroButtonVariant.aqua,
-                        compact: true,
-                        onPressed: () async {
-                          final p = await showDriveFileBrowserDialog(
-                            context,
-                            workDir: form.workDir,
-                          );
-                          if (p != null && mounted) {
-                            setState(() => _sourcePath = p);
-                          }
-                        },
-                      )
-                    : AeroGelButton(
-                        label: 'Pick ISO',
-                        icon: Icons.folder_open_rounded,
-                        variant: AeroButtonVariant.aqua,
-                        compact: true,
-                        onPressed: _pickLocalSource,
+                onChanged: (v) {
+                  setState(() {
+                    _sourcePath = v;
+                    _detectedFolder =
+                        _storage == 'local' ? inspectLocalDvdPath(v) : null;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              // Dedicated clear action strip: VIDEO_TS Folder Import + ISO/File + Drive Browser!
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: <Widget>[
+                  if (_storage == 'drive') ...<Widget>[
+                    AeroGelButton(
+                      label: 'Browse Drive VIDEO_TS / ISO',
+                      glyph: AeroGlyph.folderVideoTs,
+                      variant: AeroButtonVariant.aqua,
+                      compact: true,
+                      onPressed: () async {
+                        final picked = await showDriveFileBrowserDialog(
+                          context,
+                          workDir: form.workDir,
+                          dvdMode: true,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _sourcePath = picked);
+                        }
+                      },
+                    ),
+                    AeroGelButton(
+                      label: 'Use auto_find_dvd',
+                      compact: true,
+                      onPressed: () => setState(() => _sourcePath = 'auto_find_dvd'),
+                    ),
+                  ] else ...<Widget>[
+                    AeroGelButton(
+                      label: _stagingAndroidFolder
+                          ? 'Staging VIDEO_TS...'
+                          : 'Import VIDEO_TS Folder',
+                      glyph: AeroGlyph.folderVideoTs,
+                      variant: AeroButtonVariant.aqua,
+                      compact: true,
+                      busy: _stagingAndroidFolder,
+                      onPressed: _pickVideoTsFolder,
+                    ),
+                    AeroGelButton(
+                      label: 'Pick .ISO / .VOB File',
+                      glyph: AeroGlyph.dvdDisc,
+                      compact: true,
+                      onPressed: _pickIsoOrVobFile,
+                    ),
+                  ],
+                ],
+              ),
+              if (folderInfo != null) ...<Widget>[
+                const SizedBox(height: 9),
+                VfdSignalWell(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  accentColor: folderInfo.isValidVideoTs
+                      ? aero.vfdEmerald
+                      : aero.vfdAmber,
+                  child: Row(
+                    children: <Widget>[
+                      AeroStatusLed(
+                        color: folderInfo.isValidVideoTs
+                            ? AeroLedColor.green
+                            : AeroLedColor.amber,
+                        size: 8.5,
                       ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          folderInfo.summaryLine,
+                          style: aeroMonoStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: folderInfo.isValidVideoTs
+                                ? aero.vfdEmerald
+                                : aero.vfdAmber,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              _TwoCol(
+                left: AeroDropdown<String>(
+                  label: 'DVD Action',
+                  value: _action,
+                  items: dvdActionOptions,
+                  onChanged: (v) => setState(() => _action = v),
+                ),
+                right: AeroDropdown<String>(
+                  label: 'Extraction Backend',
+                  value: _backend,
+                  items: dvdBackendOptions,
+                  onChanged: (v) => setState(() => _backend = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'DVD Action',
-                      value: _action,
-                      items: dvdActionOptions,
-                      onChanged: (v) => setState(() => _action = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Extraction Backend',
-                      value: _backend,
-                      items: dvdBackendOptions,
-                      onChanged: (v) => setState(() => _backend = v),
-                    ),
-                  ),
-                ],
+              _TwoCol(
+                left: AeroTextField(
+                  label: 'Titles',
+                  helperTag: 'all · longest · 1,3',
+                  value: _titles,
+                  mono: true,
+                  onChanged: (v) => setState(() => _titles = v),
+                ),
+                right: AeroDropdown<String>(
+                  label: 'Output Container',
+                  value: _container,
+                  items: dvdContainerOptions,
+                  onChanged: (v) => setState(() => _container = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Titles',
-                      helperTag: 'all · longest · 1,3',
-                      value: _titles,
-                      mono: true,
-                      onChanged: (v) => setState(() => _titles = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Output Container',
-                      value: _container,
-                      items: dvdContainerOptions,
-                      onChanged: (v) => setState(() => _container = v),
-                    ),
-                  ),
-                ],
+              _ThreeCol(
+                a: AeroTextField(
+                  label: 'Min Title Sec',
+                  value: _minDuration,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() => _minDuration = v),
+                ),
+                b: AeroTextField(
+                  label: 'Min Chapter Sec',
+                  value: _minChapter,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() => _minChapter = v),
+                ),
+                c: AeroTextField(
+                  label: 'Audio Track Idx',
+                  helperTag: 'blank = all',
+                  value: _audioTrackIndex,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() => _audioTrackIndex = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Min Title Sec',
-                      value: _minDuration,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() => _minDuration = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Min Chapter Sec',
-                      value: _minChapter,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() => _minChapter = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Audio Track Idx',
-                      helperTag: 'blank = all',
-                      value: _audioTrackIndex,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() => _audioTrackIndex = v),
-                    ),
-                  ),
-                ],
+              _TwoCol(
+                left: AeroTextField(
+                  label: 'Output Subfolder (Optional)',
+                  value: _outputSubdir,
+                  mono: true,
+                  onChanged: (v) => setState(() => _outputSubdir = v),
+                ),
+                right: AeroTextField(
+                  label: 'Colab Accelerator',
+                  helperTag: 'NONE = CPU High-RAM',
+                  value: _gpu,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gpu = v),
+                ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Output Subfolder (Optional)',
-                      value: _outputSubdir,
-                      mono: true,
-                      onChanged: (v) => setState(() => _outputSubdir = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Colab Accelerator',
-                      helperTag: 'NONE = CPU High-RAM',
-                      value: _gpu,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gpu = v),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 13),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Run Tool 0 (DVD Ripper)',
-                    icon: Icons.play_arrow_rounded,
+                    glyph: AeroGlyph.play,
                     variant: AeroButtonVariant.primary,
                     onPressed: () {
                       ref.read(jobsProvider.notifier).startToolJob(
@@ -237,7 +371,7 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
                   ),
                   AeroGelButton(
                     label: 'Dry-Run CLI',
-                    icon: Icons.code_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       final cli = buildToolCliCommand(
@@ -260,7 +394,7 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     _dryRunCli,
                     style: aeroMonoStyle(
                       fontSize: 11,
@@ -277,7 +411,7 @@ class _ToolDvdScreenState extends ConsumerState<ToolDvdScreen> {
   }
 }
 
-/// Module 4 — Tool 1 · 720×480 & Source Fix (Telecine/Interlace Probe, IVTC, bwdif, overscan crop, Rec.601->709, square-pixel bake).
+/// Module 4 — Tool 1 · 720×480 & Source Fix.
 class ToolSourceScreen extends ConsumerStatefulWidget {
   const ToolSourceScreen({super.key});
 
@@ -307,25 +441,25 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
   Widget build(BuildContext context) {
     final form = ref.watch(restoreFormProvider);
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         AeroGlassPanel(
-          title: 'Tool 1 · 720×480 & Source Inspector / Pre-Processor',
-          subtitle: 'Telecine/interlace probe, adaptive IVTC (29.97i->23.976p), bwdif deinterlace, overscan crop, Rec.601->709 & square-pixel bake',
-          icon: Icons.tune_rounded,
+          title: 'Tool 1 · 720×480 & Source Pre-Processor',
+          subtitle: 'Telecine probe, IVTC (29.97i->23.976p), bwdif, overscan crop & 601->709',
+          glyph: AeroGlyph.sourceTune,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _storage,
-                segments: const <({String value, String label, IconData? icon})>[
-                  (value: 'drive', label: 'Google Drive', icon: Icons.add_to_drive_rounded),
-                  (value: 'local', label: 'Local Video', icon: Icons.sd_storage_rounded),
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
+                  (value: 'drive', label: 'Google Drive', glyph: AeroGlyph.cloud),
+                  (value: 'local', label: 'Local Video', glyph: AeroGlyph.storage),
                 ],
                 onChanged: (v) => setState(() => _storage = v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'Input Video',
                 value: _inputVideo,
@@ -334,7 +468,7 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
                 trailing: _storage == 'drive'
                     ? AeroGelButton(
                         label: 'Drive',
-                        icon: Icons.cloud_queue_rounded,
+                        glyph: AeroGlyph.cloud,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () async {
@@ -348,8 +482,8 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
                         },
                       )
                     : AeroGelButton(
-                        label: 'Pick',
-                        icon: Icons.video_library_rounded,
+                        label: 'Browse',
+                        glyph: AeroGlyph.videoFile,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () async {
@@ -386,51 +520,44 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
                 onChanged: (v) => setState(() => _action = v),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Manual Crop Override (w:h:x:y)',
-                      helperTag: 'blank = auto cropdetect',
-                      value: _manualCrop,
-                      mono: true,
-                      hintText: 'e.g. 704:464:8:8',
-                      onChanged: (v) => setState(() => _manualCrop = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Colab Accelerator',
-                      helperTag: 'NONE = CPU High-RAM',
-                      value: _gpu,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gpu = v),
-                    ),
-                  ),
-                ],
+              _TwoCol(
+                left: AeroTextField(
+                  label: 'Manual Crop Override (w:h:x:y)',
+                  helperTag: 'blank = auto',
+                  value: _manualCrop,
+                  mono: true,
+                  hintText: 'e.g. 704:464:8:8',
+                  onChanged: (v) => setState(() => _manualCrop = v),
+                ),
+                right: AeroTextField(
+                  label: 'Colab Accelerator',
+                  helperTag: 'NONE = CPU High-RAM',
+                  value: _gpu,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gpu = v),
+                ),
               ),
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'Fix SD Rec.601 -> HD Rec.709 Color Matrix',
-                subtitle: 'Prevents green/red skin-tone shift when upscaling SD DVD/VHS to 1080p/4K',
+                subtitle: 'Prevents green/red skin-tone shift when upscaling SD DVD/VHS',
                 value: _fixColor601To709,
                 onChanged: (v) => setState(() => _fixColor601To709 = v),
               ),
               AeroDeckSwitch(
                 label: 'Light MPEG-2 Pre-Deblock',
-                subtitle: 'Gentle 8x8 block smoothing before diffusion upscaling',
+                subtitle: 'Gentle 8×8 block smoothing before diffusion upscaling',
                 value: _lightDeblock,
                 onChanged: (v) => setState(() => _lightDeblock = v),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 13),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Run Tool 1 (Source Fix)',
-                    icon: Icons.play_arrow_rounded,
+                    glyph: AeroGlyph.play,
                     variant: AeroButtonVariant.primary,
                     onPressed: () {
                       ref.read(jobsProvider.notifier).startToolJob(
@@ -443,7 +570,7 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
                   ),
                   AeroGelButton(
                     label: 'Dry-Run CLI',
-                    icon: Icons.code_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       final cli = buildToolCliCommand(
@@ -466,7 +593,7 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     _dryRunCli,
                     style: aeroMonoStyle(
                       fontSize: 11,
@@ -479,6 +606,71 @@ class _ToolSourceScreenState extends ConsumerState<ToolSourceScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TwoCol extends StatelessWidget {
+  const _TwoCol({required this.left, required this.right});
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 460) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[left, const SizedBox(height: 9), right],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: left),
+            const SizedBox(width: 10),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ThreeCol extends StatelessWidget {
+  const _ThreeCol({required this.a, required this.b, required this.c});
+  final Widget a;
+  final Widget b;
+  final Widget c;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              a,
+              const SizedBox(height: 9),
+              b,
+              const SizedBox(height: 9),
+              c,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: a),
+            const SizedBox(width: 10),
+            Expanded(child: b),
+            const SizedBox(width: 10),
+            Expanded(child: c),
+          ],
+        );
+      },
     );
   }
 }

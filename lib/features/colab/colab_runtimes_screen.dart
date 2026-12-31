@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/pipeline_constants.dart';
@@ -12,12 +12,11 @@ import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/vfd_signal_well.dart';
 
-/// Module 8 — Colab API & Runtimes:
-/// 3-step GCP setup guide, client_secret.json picker + PKCE login, Desktop ADC verify,
-/// eligible GPU specs table, manual GPU acquirer, active runtimes list, and 1-click Stop All GPUs.
+/// Module 8 — Colab API & Runtimes (Pure-Widgets Windows 7 Aero Glass).
 class ColabRuntimesScreen extends ConsumerStatefulWidget {
   const ColabRuntimesScreen({super.key});
 
@@ -55,17 +54,18 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
         (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
-        // 1. Live Auth Status + Emergency Stop All GPUs Switch
+        // 1. Live Auth Status + PKCE + Desktop ADC
         AeroGlassPanel(
           title: 'Google Colab Public API Authentication',
-          subtitle: 'Pure-Dart OAuth 2.0 PKCE (Desktop loopback / Android Chrome Custom Tabs) & optional Desktop ADC',
-          icon: Icons.cloud_done_rounded,
+          subtitle: 'Pure-Dart OAuth 2.0 PKCE (Desktop loopback / Android Custom Tabs) & ADC',
+          glyph: AeroGlyph.cloud,
           elevated: true,
           trailing: AeroStatusLed(
-            color: auth.isAuthenticated ? AeroLedColor.green : AeroLedColor.amber,
-            label: auth.isAuthenticated ? 'CONNECTED' : 'SETUP NEEDED',
+            color:
+                auth.isAuthenticated ? AeroLedColor.green : AeroLedColor.amber,
+            label: auth.isAuthenticated ? 'LINKED' : 'SETUP',
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,7 +106,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                       Text(
                         auth.statusMessage,
                         style: aeroMonoStyle(
-                          fontSize: 10.8,
+                          fontSize: 10.6,
                           color: const Color(0xFFB4D6F5),
                         ),
                       ),
@@ -116,7 +116,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                       Text(
                         auth.error,
                         style: aeroMonoStyle(
-                          fontSize: 10.8,
+                          fontSize: 10.6,
                           color: aero.vfdCrimson,
                         ),
                       ),
@@ -124,24 +124,24 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              // 3-Step GCP Setup Guide Toggle
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: _showGuide
-                        ? 'Hide 3-Step GCP Setup Guide'
-                        : 'Show 3-Step GCP Setup Guide',
-                    icon: Icons.menu_book_rounded,
+                        ? 'Hide 3-Step GCP Guide'
+                        : 'Show 3-Step GCP Guide',
+                    glyph: AeroGlyph.guide,
                     compact: true,
                     onPressed: () => setState(() => _showGuide = !_showGuide),
                   ),
-                  const SizedBox(width: 8),
                   if (auth.isAuthenticated)
                     AeroGelButton(
                       label: 'Sign Out',
-                      icon: Icons.logout_rounded,
+                      glyph: AeroGlyph.logout,
                       variant: AeroButtonVariant.danger,
                       compact: true,
                       onPressed: authNotifier.logout,
@@ -149,16 +149,16 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                 ],
               ),
               if (_showGuide) ...<Widget>[
-                const SizedBox(height: 10),
+                const SizedBox(height: 9),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      SelectableText(
+                      AeroSelectableText(
                         colabSetupGuideText,
                         style: aeroMonoStyle(
-                          fontSize: 10.6,
+                          fontSize: 10.5,
                           height: 1.4,
                           color: const Color(0xFFD0EEFF),
                         ),
@@ -168,7 +168,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                         alignment: Alignment.centerRight,
                         child: AeroGelButton(
                           label: 'Copy Setup Guide',
-                          icon: Icons.copy_rounded,
+                          glyph: AeroGlyph.copy,
                           compact: true,
                           onPressed: () {
                             Clipboard.setData(
@@ -185,16 +185,15 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              // Option A — PKCE OAuth 2.0
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Pick client_secret.json',
-                    icon: Icons.upload_file_rounded,
+                    glyph: AeroGlyph.folder,
                     variant: AeroButtonVariant.aqua,
                     onPressed: _pickClientSecretFile,
                   ),
@@ -202,7 +201,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                     label: auth.pkceWaiting
                         ? 'Waiting for Browser...'
                         : 'Sign In with Google (PKCE)',
-                    icon: Icons.login_rounded,
+                    glyph: AeroGlyph.login,
                     variant: AeroButtonVariant.primary,
                     busy: auth.pkceWaiting,
                     onPressed: authNotifier.startPkceLogin,
@@ -210,48 +209,57 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                   if (isDesktop)
                     AeroGelButton(
                       label: auth.hasDesktopAdc
-                          ? 'Verify gcloud ADC (Detected)'
+                          ? 'Verify gcloud ADC (Found)'
                           : 'Verify Desktop ADC',
-                      icon: Icons.verified_user_rounded,
+                      glyph: AeroGlyph.shield,
                       busy: auth.busy && !auth.pkceWaiting,
                       onPressed: authNotifier.verifyDesktopAdc,
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'GCP Quota Project ID (X-Goog-User-Project)',
-                      value: auth.quotaProject,
-                      mono: true,
-                      hintText: 'my-gcp-project-id',
-                      onChanged: authNotifier.setQuotaProject,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Desktop OAuth Client ID',
-                      value: auth.clientId,
-                      mono: true,
-                      hintText: '...apps.googleusercontent.com',
-                      onChanged: authNotifier.setClientId,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final f1 = AeroTextField(
+                    label: 'GCP Quota Project ID',
+                    helperTag: 'X-Goog-User-Project',
+                    value: auth.quotaProject,
+                    mono: true,
+                    hintText: 'my-gcp-project-id',
+                    onChanged: authNotifier.setQuotaProject,
+                  );
+                  final f2 = AeroTextField(
+                    label: 'Desktop OAuth Client ID',
+                    value: auth.clientId,
+                    mono: true,
+                    hintText: '...apps.googleusercontent.com',
+                    onChanged: authNotifier.setClientId,
+                  );
+                  if (box.maxWidth < 460) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[f1, const SizedBox(height: 9), f2],
+                    );
+                  }
+                  return Row(
+                    children: <Widget>[
+                      Expanded(child: f1),
+                      const SizedBox(width: 10),
+                      Expanded(child: f2),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 10),
               AeroTextField(
-                label: 'Paste client_secret.json (Optional Alternative to File Picker)',
+                label: 'Paste client_secret.json (Optional)',
                 value: _pastedSecrets,
                 mono: true,
                 maxLines: 3,
-                hintText: '{"installed": {"client_id": "...", "project_id": "...", ...}}',
+                hintText: '{"installed": {"client_id": "...", "project_id": "..."}}',
                 onChanged: (v) => setState(() => _pastedSecrets = v),
                 trailing: AeroGelButton(
-                  label: 'Parse JSON',
+                  label: 'Parse',
                   compact: true,
                   onPressed: _pastedSecrets.trim().isEmpty
                       ? null
@@ -261,33 +269,34 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'Request Google Drive API Scope',
-                subtitle: 'Required for Drive Mode (MyDrive/upscale); uncheck for Local-only mode',
+                subtitle: 'Required for Drive Mode (MyDrive/upscale); uncheck for Local-only',
                 value: auth.includeDriveScope,
                 onChanged: authNotifier.setIncludeDriveScope,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // 2. Active Runtimes + 1-Click STOP ALL GPUs Safety Switch
+        // 2. Active Runtimes + STOP ALL GPUs Safety Switch
         AeroGlassPanel(
           title: 'Active Colab Runtimes (${auth.runtimes.length})',
-          subtitle: 'Live allocated GPUs/CPUs billing compute units on your account',
-          icon: Icons.developer_board_rounded,
+          subtitle: 'Live allocated GPUs/CPUs billing compute units',
+          glyph: AeroGlyph.bolt,
           elevated: true,
           trailing: Wrap(
-            spacing: 8,
+            spacing: 6,
             children: <Widget>[
               AeroGelButton(
                 label: 'Refresh',
-                icon: Icons.refresh_rounded,
+                glyph: AeroGlyph.refresh,
+                variant: AeroButtonVariant.glass,
                 compact: true,
                 onPressed: () => authNotifier.refreshRuntimes(quiet: false),
               ),
               AeroGelButton(
                 label: 'STOP ALL GPUs',
-                icon: Icons.power_settings_new_rounded,
+                glyph: AeroGlyph.power,
                 variant: AeroButtonVariant.danger,
                 compact: true,
                 busy: auth.busy,
@@ -298,29 +307,33 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
           child: auth.runtimes.isEmpty
               ? Text(
                   'No active Colab runtimes currently assigned to your account.',
-                  style: TextStyle(color: aero.textMuted, fontSize: 12.5),
+                  style: aeroUiStyle(color: aero.textMuted, fontSize: 12.2),
                 )
               : Column(
                   children: auth.runtimes.map((rt) {
-                    final ttlMin = (rt.connectionInfo.secondsUntilExpiry() / 60)
-                        .floor()
-                        .clamp(0, 999);
+                    final ttlMin =
+                        (rt.connectionInfo.secondsUntilExpiry() / 60)
+                            .floor()
+                            .clamp(0, 999);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: VfdSignalWell(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(9),
                         child: Row(
                           children: <Widget>[
-                            const AeroStatusLed(color: AeroLedColor.green, size: 9),
-                            const SizedBox(width: 10),
+                            const AeroStatusLed(
+                              color: AeroLedColor.green,
+                              size: 9,
+                            ),
+                            const SizedBox(width: 9),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    '${rt.runtimeSpec.label}  ·  Proxy TTL ~${ttlMin}m',
+                                    '${rt.runtimeSpec.label} · TTL ~${ttlMin}m',
                                     style: aeroMonoStyle(
-                                      fontSize: 12,
+                                      fontSize: 11.8,
                                       fontWeight: FontWeight.w700,
                                       color: aero.vfdEmerald,
                                     ),
@@ -328,7 +341,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                                   Text(
                                     rt.name,
                                     style: aeroMonoStyle(
-                                      fontSize: 10.6,
+                                      fontSize: 10.3,
                                       color: const Color(0xFF91B3D3),
                                     ),
                                   ),
@@ -378,19 +391,19 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                   }).toList(),
                 ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // 3. Manual GPU Acquirer + Eligible Specs Table
         AeroGlassPanel(
-          title: 'Eligible GPU Specs & Manual GPU Acquirer',
+          title: 'Eligible GPU Specs & Manual Acquirer',
           subtitle: auth.subscriptionTier.isNotEmpty
               ? 'Colab Tier: ${auth.subscriptionTier}'
-              : 'Query /v1beta/runtimespecs or pre-allocate a GPU runtime via operations:wait',
-          icon: Icons.speed_rounded,
+              : 'Query /v1beta/runtimespecs or queue a GPU runtime via operations:wait',
+          glyph: AeroGlyph.vfd,
           trailing: AeroGelButton(
-            label: 'Fetch Eligible Specs',
-            icon: Icons.cloud_sync_rounded,
-            variant: AeroButtonVariant.aqua,
+            label: 'Fetch Specs',
+            glyph: AeroGlyph.refresh,
+            variant: AeroButtonVariant.glass,
             compact: true,
             busy: auth.busy,
             onPressed: authNotifier.refreshSpecs,
@@ -398,28 +411,35 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: AeroTextField(
-                      label: 'Priority GPU Ladder',
-                      value: _acqLadder,
-                      mono: true,
-                      onChanged: (v) => setState(() => _acqLadder = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Max Queue Wait (m)',
-                      value: _acqWait,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() => _acqWait = v),
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, box) {
+                  final f1 = AeroTextField(
+                    label: 'Priority GPU Ladder',
+                    value: _acqLadder,
+                    mono: true,
+                    onChanged: (v) => setState(() => _acqLadder = v),
+                  );
+                  final f2 = AeroTextField(
+                    label: 'Max Wait (min)',
+                    value: _acqWait,
+                    mono: true,
+                    keyboardType: TextInputType.number,
+                    onChanged: (v) => setState(() => _acqWait = v),
+                  );
+                  if (box.maxWidth < 460) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[f1, const SizedBox(height: 9), f2],
+                    );
+                  }
+                  return Row(
+                    children: <Widget>[
+                      Expanded(flex: 2, child: f1),
+                      const SizedBox(width: 10),
+                      Expanded(child: f2),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 6),
               AeroDeckSwitch(
@@ -437,12 +457,13 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                 alignment: Alignment.centerLeft,
                 child: AeroGelButton(
                   label: 'Acquire GPU Runtime (Queue + Fallback)',
-                  icon: Icons.bolt_rounded,
+                  glyph: AeroGlyph.bolt,
                   variant: AeroButtonVariant.primary,
                   onPressed: () {
                     ref.read(jobsProvider.notifier).startAcquireGpuJob(
                           gpuLadder: _acqLadder,
-                          waitMinutes: double.tryParse(_acqWait.trim()) ?? 15.0,
+                          waitMinutes:
+                              double.tryParse(_acqWait.trim()) ?? 15.0,
                           standardMem: _acqStandardMem,
                           noReuse: _acqNoReuse,
                         );
@@ -450,9 +471,9 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                 ),
               ),
               if (auth.specs.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 VfdSignalWell(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(9),
                   child: Column(
                     children: auth.specs.map((s) {
                       return Padding(
@@ -470,7 +491,7 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                               child: Text(
                                 s.key.label,
                                 style: aeroMonoStyle(
-                                  fontSize: 11.8,
+                                  fontSize: 11.4,
                                   fontWeight: FontWeight.w700,
                                   color: s.eligible
                                       ? const Color(0xFFEBF7FF)
@@ -481,11 +502,11 @@ class _ColabRuntimesScreenState extends ConsumerState<ColabRuntimesScreen> {
                             Text(
                               s.key.variant.replaceAll('VARIANT_', ''),
                               style: aeroMonoStyle(
-                                fontSize: 10.5,
+                                fontSize: 10.2,
                                 color: const Color(0xFF8AA8C6),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                             AeroBadge(
                               text: s.eligible ? 'ELIGIBLE' : 'LOCKED',
                               color: s.eligible

@@ -97,4 +97,14 @@ class NativeBridge {
       ShareParams(files: <XFile>[XFile(filePath)], text: text),
     );
   }
+
+  /// Resolve an Android SAF `content://` tree URI (from `FilePicker.pickDirectory`)
+  /// into an app-readable local directory containing the staged `VIDEO_TS` files.
+  Future<String?> stageAndroidDirectoryUri(String treeUri) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    return _channel.invokeMethod<String>(
+      'stageAndroidDirectoryUri',
+      <String, dynamic>{'uri': treeUri},
+    );
+  }
 }

@@ -1,74 +1,68 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import '../theme/aero_theme.dart';
 
-/// Deep recessed smoked-glass Vacuum Fluorescent Display (VFD) well with inner
-/// bevel shadows, subtle Impeller-rendered scanline/phosphor texture, and crisp
-/// luminous cyan/amber tabular JetBrains Mono readouts.
+/// Recessed Windows Media Player 11 / 2000s Broadcast VFD Hardware Display Well.
+/// Pure `package:flutter/widgets.dart` — metallic chrome-glass outer bevel,
+/// deep recessed smoked obsidian well, subtle diagonal glass reflection sheen,
+/// and razor-sharp tabular `JetBrainsMono` telemetry.
 class VfdSignalWell extends StatelessWidget {
   const VfdSignalWell({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(12),
-    this.borderRadius = 10,
+    this.padding = const EdgeInsets.all(10),
+    this.borderRadius = 5.0,
     this.accentColor,
-    this.showScanlines = true,
+    this.scanlines = true,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final Color? accentColor;
-  final bool showScanlines;
+  final bool scanlines;
 
   @override
   Widget build(BuildContext context) {
     final aero = AeroThemeData.of(context);
-    final radius = BorderRadius.circular(borderRadius);
-    final rim = accentColor ?? aero.vfdBorder;
-
     return Container(
       decoration: BoxDecoration(
-        borderRadius: radius,
-        color: aero.vfdBg,
-        border: Border.all(color: rim, width: 1),
+        borderRadius: BorderRadius.circular(borderRadius + 1),
+        border: Border.all(
+          color: accentColor ?? aero.vfdBevelOuter,
+          width: 1.0,
+        ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.65),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: aero.isDark ? 0.08 : 0.45),
+            color: const Color(0x55FFFFFF),
             blurRadius: 0,
             offset: const Offset(0, 1),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular((borderRadius - 1).clamp(2.0, 32.0)),
+        borderRadius: BorderRadius.circular(borderRadius),
         child: Stack(
           children: <Widget>[
-            // Subtle inner bevel gradient
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: <Color>[
-                      Colors.black.withValues(alpha: 0.45),
-                      Colors.transparent,
-                      const Color(0xFF0A2438).withValues(alpha: 0.25),
-                    ],
+                    colors: <Color>[aero.vfdBgTop, aero.vfdBgBottom],
                   ),
                 ),
               ),
             ),
-            if (showScanlines && aero.quality != AeroGlassQuality.lowGpu)
-              const Positioned.fill(
+            if (scanlines)
+              Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(painter: _VfdScanlinePainter()),
+                  child: CustomPaint(
+                    painter: _VfdGlassScreenPainter(
+                      borderColor: aero.vfdBevelInner,
+                    ),
+                  ),
                 ),
               ),
             Padding(padding: padding, child: child),
@@ -79,68 +73,89 @@ class VfdSignalWell extends StatelessWidget {
   }
 }
 
-class _VfdScanlinePainter extends CustomPainter {
-  const _VfdScanlinePainter();
+class _VfdGlassScreenPainter extends CustomPainter {
+  const _VfdGlassScreenPainter({required this.borderColor});
+  final Color borderColor;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // 1. Subtle phosphor scanlines
     final linePaint = Paint()
-      ..color = const Color(0x0D4AF2FF)
-      ..strokeWidth = 1;
-    for (double y = 2; y < size.height; y += 4) {
+      ..color = const Color(0x144AE2FF)
+      ..strokeWidth = 0.55;
+    for (double y = 2; y < size.height; y += 3.5) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
+
+    // 2. Crisp WMP11 glossy glass reflection across top 38% of screen
+    final topGlint = Rect.fromLTWH(0, 0, size.width, size.height * 0.42);
+    canvas.drawRect(
+      topGlint,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0x1EFFFFFF), Color(0x00FFFFFF)],
+        ).createShader(topGlint),
+    );
+
+    // 3. Recessed dark top inner shadow bevel
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, 6),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xAA000000), Color(0x00000000)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, 6)),
+    );
   }
 
   @override
-  bool shouldRepaint(_VfdScanlinePainter oldDelegate) => false;
+  bool shouldRepaint(covariant _VfdGlassScreenPainter oldDelegate) =>
+      oldDelegate.borderColor != borderColor;
 }
 
-/// Compact VFD phosphor metric cell (`LABEL` + glowing tabular `VALUE`).
 class VfdMetricCell extends StatelessWidget {
   const VfdMetricCell({
     super.key,
     required this.label,
     required this.value,
-    this.subvalue,
     this.valueColor,
+    this.subvalue,
   });
 
   final String label;
   final String value;
-  final String? subvalue;
   final Color? valueColor;
+  final String? subvalue;
 
   @override
   Widget build(BuildContext context) {
     final aero = AeroThemeData.of(context);
-    final vc = valueColor ?? aero.vfdCyan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
           label.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: aeroMonoStyle(
-            fontSize: 9.5,
+            fontSize: 9.2,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.9,
-            color: const Color(0xFF6B8FB0),
+            color: const Color(0xFF7EA4C8),
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 1.5),
         Text(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: aeroMonoStyle(
-            fontSize: 13.5,
+            fontSize: 13.0,
             fontWeight: FontWeight.w700,
-            color: vc,
-          ).copyWith(
-            shadows: <Shadow>[
-              Shadow(color: vc.withValues(alpha: 0.45), blurRadius: 8),
-            ],
+            color: valueColor ?? aero.vfdCyan,
           ),
         ),
         if (subvalue != null)
@@ -149,8 +164,8 @@ class VfdMetricCell extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: aeroMonoStyle(
-              fontSize: 10.2,
-              color: const Color(0xFF8AA8C6),
+              fontSize: 9.6,
+              color: const Color(0xFF9AC0E0),
             ),
           ),
       ],
@@ -158,32 +173,26 @@ class VfdMetricCell extends StatelessWidget {
   }
 }
 
-/// Segmented VFD LED bar meter (used for GPU VRAM, Host RAM, chunk progress).
 class VfdBarMeter extends StatelessWidget {
   const VfdBarMeter({
     super.key,
     required this.label,
     required this.valueText,
     required this.fraction,
-    this.warningThreshold = 0.80,
     this.danger = false,
   });
 
   final String label;
   final String valueText;
   final double fraction;
-  final double warningThreshold;
   final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    final clamped = fraction.clamp(0.0, 1.0);
-    const totalSegments = 18;
-    final lit = (clamped * totalSegments).round();
     final aero = AeroThemeData.of(context);
-
+    final pct = fraction.clamp(0.0, 1.0);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Row(
@@ -192,56 +201,71 @@ class VfdBarMeter extends StatelessWidget {
             Text(
               label,
               style: aeroMonoStyle(
-                fontSize: 10,
-                color: const Color(0xFF7CA0C0),
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF83A8CC),
               ),
             ),
             Text(
               valueText,
               style: aeroMonoStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 10.2,
+                fontWeight: FontWeight.w700,
                 color: danger ? aero.vfdCrimson : aero.vfdCyan,
               ),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        Row(
-          children: List<Widget>.generate(totalSegments, (idx) {
-            final isLit = idx < lit;
-            final ratio = (idx + 1) / totalSegments;
-            Color segColor;
-            if (danger) {
-              segColor = aero.vfdCrimson;
-            } else if (ratio > warningThreshold) {
-              segColor = aero.vfdAmber;
-            } else if (ratio > 0.55) {
-              segColor = aero.vfdCyan;
-            } else {
-              segColor = aero.vfdEmerald;
-            }
-            return Expanded(
-              child: Container(
-                height: 7,
-                margin: EdgeInsets.only(right: idx == totalSegments - 1 ? 0 : 2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: isLit ? segColor : const Color(0xFF122132),
-                  boxShadow: isLit
-                      ? <BoxShadow>[
-                          BoxShadow(
-                            color: segColor.withValues(alpha: 0.45),
-                            blurRadius: 4,
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
-            );
-          }),
+        SizedBox(
+          height: 8,
+          child: CustomPaint(
+            painter: _VfdMeterPainter(
+              fraction: pct,
+              fillStart: danger ? aero.vfdCrimson : aero.vfdCyan,
+              fillEnd: danger ? const Color(0xFFFF9800) : aero.vfdEmerald,
+            ),
+          ),
         ),
       ],
     );
   }
+}
+
+class _VfdMeterPainter extends CustomPainter {
+  const _VfdMeterPainter({
+    required this.fraction,
+    required this.fillStart,
+    required this.fillEnd,
+  });
+
+  final double fraction;
+  final Color fillStart;
+  final Color fillEnd;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const segments = 20;
+    const gap = 2.0;
+    final segW = (size.width - gap * (segments - 1)) / segments;
+    final lit = (fraction * segments).round().clamp(0, segments);
+    for (var i = 0; i < segments; i++) {
+      final x = i * (segW + gap);
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, 0, segW, size.height),
+        const Radius.circular(1.5),
+      );
+      if (i < lit) {
+        final t = i / (segments - 1);
+        final c = Color.lerp(fillStart, fillEnd, t)!;
+        canvas.drawRRect(r, Paint()..color = c);
+      } else {
+        canvas.drawRRect(r, Paint()..color = const Color(0x2A4B76A0));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VfdMeterPainter oldDelegate) =>
+      oldDelegate.fraction != fraction || oldDelegate.fillStart != fillStart;
 }

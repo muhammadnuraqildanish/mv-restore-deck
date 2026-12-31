@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mv_restore_deck/core/constants/pipeline_constants.dart';
 import 'package:mv_restore_deck/core/domain/cli_builder.dart';
+import 'package:mv_restore_deck/core/domain/dvd_folder_resolver.dart';
 import 'package:mv_restore_deck/core/domain/gpu_planner.dart';
 import 'package:mv_restore_deck/core/domain/resolution_math.dart';
 import 'package:mv_restore_deck/core/models/colab_models.dart';
@@ -468,6 +469,98 @@ void main() {
       } finally {
         await tmp.delete(recursive: true);
       }
+    });
+
+    test('VIDEO_TS folder resolver supports direct VIDEO_TS, parent DVD dir, and VIDEO_TS.IFO', () async {
+      final tmp = await Directory.systemTemp.createTemp('mv_dvd_test_');
+      try {
+        final vtsDir = Directory('${tmp.path}/MyConcertDVD/VIDEO_TS')
+          ..createSync(recursive: true);
+        File('${vtsDir.path}/VIDEO_TS.IFO').writeAsBytesSync(List<int>.filled(256, 1));
+        File('${vtsDir.path}/VIDEO_TS.BUP').writeAsBytesSync(List<int>.filled(256, 2));
+        File('${vtsDir.path}/VTS_01_0.IFO').writeAsBytesSync(List<int>.filled(512, 3));
+        File('${vtsDir.path}/VTS_01_1.VOB').writeAsBytesSync(List<int>.filled(4096, 4));
+
+        // 1. Direct VIDEO_TS directory
+        final direct = inspectLocalDvdDirectory(vtsDir)!;
+        expect(direct.isValidVideoTs, isTrue);
+        expect(direct.files.length, 4);
+        expect(direct.ifoCount, 2);
+        expect(direct.bupCount, 1);
+        expect(direct.vobCount, 1);
+
+        // 2. Parent DVD root directory automatically resolves child VIDEO_TS/
+        final parent = inspectLocalDvdDirectory(Directory('${tmp.path}/MyConcertDVD'))!;
+        expect(parent.resolvedDir.path, equals(vtsDir.path));
+        expect(parent.files.length, 4);
+        expect(parent.isValidVideoTs, isTrue);
+
+        // 3. Direct VIDEO_TS.IFO path resolves containing VIDEO_TS directory
+        final byIfo = inspectLocalDvdPath('${vtsDir.path}/VIDEO_TS.IFO')!;
+        expect(byIfo.resolvedDir.path, equals(vtsDir.path));
+        expect(byIfo.files.length, 4);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('DriveRestClient.listDvdSources prioritizes VIDEO_TS folder and includes .iso/.vob', () async {
+      final drive = DriveRestClient(
+        tokenProvider: () async => 'test_tok',
+        transport: (method, uri, headers, body, timeout) async {
+          final q = uri.queryParameters['q'] ?? '';
+          if (q.contains("name = 'upscale'")) {
+            return HttpResponseData(
+              statusCode: 200,
+              headers: const <String, String>{},
+              bodyBytes: Uint8List.fromList(
+                utf8.encode('{"files":[{"id":"dir_up","name":"upscale","mimeType":"${DriveRestClient.folderMime}"}]}'),
+              ),
+            );
+          }
+          return HttpResponseData(
+            statusCode: 200,
+            headers: const <String, String>{},
+            bodyBytes: Uint8List.fromList(
+              utf8.encode(
+                jsonEncode(<String, dynamic>{
+                  'files': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'id': 'f_chunks',
+                      'name': 'chunks',
+                      'mimeType': DriveRestClient.folderMime,
+                    },
+                    <String, dynamic>{
+                      'id': 'f_iso',
+                      'name': 'concert_2004.iso',
+                      'mimeType': 'application/octet-stream',
+                      'size': '4200000000',
+                    },
+                    <String, dynamic>{
+                      'id': 'f_vts',
+                      'name': 'VIDEO_TS',
+                      'mimeType': DriveRestClient.folderMime,
+                    },
+                    <String, dynamic>{
+                      'id': 'f_notes',
+                      'name': 'readme.txt',
+                      'mimeType': 'text/plain',
+                      'size': '128',
+                    },
+                  ],
+                }),
+              ),
+            ),
+          );
+        },
+      );
+
+      final sources = await drive.listDvdSources('MyDrive/upscale');
+      expect(sources.length, 2);
+      expect(sources.first.name, 'VIDEO_TS');
+      expect(sources.first.isFolder, isTrue);
+      expect(sources[1].name, 'concert_2004.iso');
+      expect(sources[1].isFolder, isFalse);
     });
   });
 }

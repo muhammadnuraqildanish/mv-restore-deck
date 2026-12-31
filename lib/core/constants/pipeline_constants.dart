@@ -3,7 +3,7 @@
 /// and `pipeline/web_gui.py` (v2.2.1 -> v3.0.0 exact parity).
 library;
 
-const String appVersion = '3.0.0';
+const String appVersion = '3.1.0';
 const String appDisplayName = 'MV Restore Deck';
 
 // ---------------------------------------------------------------------------
@@ -95,6 +95,17 @@ const Set<String> audioExtensions = <String>{
   '.ac3',
   '.ogg',
   '.opus',
+};
+
+const Set<String> dvdExtensions = <String>{
+  '.iso',
+  '.img',
+  '.vob',
+  '.ifo',
+  '.bup',
+  '.mkv',
+  '.mpg',
+  '.mpeg',
 };
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../core/models/gpu_plan.dart';
@@ -9,12 +9,13 @@ import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/vfd_signal_well.dart';
 
-/// Real-time VFD Signal Monitor: displays live resolution math (divisible-by-128
-/// FlashVSR+ canvas & even final output), simulated GPU VRAM/RAM meters,
-/// blocking L4 53 GiB RAM OOM & precision guardrails, run ID, and synced CLI.
+/// Real-time VFD Signal Monitor (pure `widgets.dart`, zero Material):
+/// Live divisible-by-128 FlashVSR+ canvas math, VRAM/RAM telemetry,
+/// L4 53 GiB RAM OOM guardrail, output preview, and synced CLI command.
 class VfdSignalMonitor extends ConsumerWidget {
   const VfdSignalMonitor({super.key, this.inSheet = false});
 
@@ -43,13 +44,12 @@ class VfdSignalMonitor extends ConsumerWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Top live hardware status bar
         VfdSignalWell(
           accentColor: hasBlocker
               ? aero.vfdCrimson
               : hasWarn
                   ? aero.vfdAmber
-                  : aero.vfdBorder,
+                  : aero.vfdBevelOuter,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -85,7 +85,6 @@ class VfdSignalMonitor extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              // Primary 2x2 broadcast telemetry grid
               Row(
                 children: <Widget>[
                   Expanded(
@@ -146,7 +145,6 @@ class VfdSignalMonitor extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
 
-        // Source Aspect & Target GPU Simulator selectors
         Row(
           children: <Widget>[
             Expanded(
@@ -154,7 +152,8 @@ class VfdSignalMonitor extends ConsumerWidget {
                 label: 'Preview GPU',
                 value: preview.selectedPreviewGpu,
                 items: simulatedGpuHardware.keys.toList(),
-                itemLabel: (g) => '$g (${simulatedGpuHardware[g]!.vramGb.round()}GB)',
+                itemLabel: (g) =>
+                    '$g (${simulatedGpuHardware[g]!.vramGb.round()}GB)',
                 onChanged: (g) {
                   ref.read(restoreFormProvider.notifier).updateForm(
                         (s) => s.copyWith(previewGpuOverride: g),
@@ -193,7 +192,6 @@ class VfdSignalMonitor extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
 
-        // GPU VRAM / RAM Segmented LED Bar Meters + Engine Auto-Tune Readout
         VfdSignalWell(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,29 +247,27 @@ class VfdSignalMonitor extends ConsumerWidget {
           ),
         ),
 
-        // Guardrail Blocking Errors & Advisories
         if (hasBlocker) ...<Widget>[
           const SizedBox(height: 10),
           for (final err in plan.blockingErrors)
             Container(
               margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(9),
-                color: aero.vfdCrimson.withValues(alpha: aero.isDark ? 0.18 : 0.12),
-                border: Border.all(color: aero.vfdCrimson.withValues(alpha: 0.75)),
+                borderRadius: BorderRadius.circular(4),
+                color: aero.vfdCrimson.withValues(alpha: aero.isDark ? 0.22 : 0.14),
+                border: Border.all(color: aero.vfdCrimson.withValues(alpha: 0.80)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Icon(Icons.gpp_bad_rounded, size: 16, color: aero.vfdCrimson),
+                  const AeroIcon(AeroGlyph.error, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       err,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
+                      style: aeroUiStyle(
+                        fontSize: 11.4,
                         fontWeight: FontWeight.w500,
                         color: aero.textPrimary,
                       ),
@@ -286,23 +282,22 @@ class VfdSignalMonitor extends ConsumerWidget {
           for (final w in plan.warnings)
             Container(
               margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(9),
-                color: aero.vfdAmber.withValues(alpha: aero.isDark ? 0.16 : 0.13),
-                border: Border.all(color: aero.vfdAmber.withValues(alpha: 0.65)),
+                borderRadius: BorderRadius.circular(4),
+                color: aero.vfdAmber.withValues(alpha: aero.isDark ? 0.18 : 0.16),
+                border: Border.all(color: aero.vfdAmber.withValues(alpha: 0.72)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Icon(Icons.warning_amber_rounded, size: 16, color: aero.vfdAmber),
+                  const AeroIcon(AeroGlyph.warning, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       w,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
+                      style: aeroUiStyle(
+                        fontSize: 11.4,
                         color: aero.textPrimary,
                       ),
                     ),
@@ -313,7 +308,6 @@ class VfdSignalMonitor extends ConsumerWidget {
         ],
 
         const SizedBox(height: 10),
-        // Deterministic Output Filename & Synced CLI Preview
         VfdSignalWell(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -328,12 +322,9 @@ class VfdSignalMonitor extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              SelectableText(
+              AeroSelectableText(
                 preview.outputFilenamePreview,
-                style: aeroMonoStyle(
-                  fontSize: 11,
-                  color: aero.vfdEmerald,
-                ),
+                style: aeroMonoStyle(fontSize: 11, color: aero.vfdEmerald),
               ),
               const SizedBox(height: 8),
               Row(
@@ -350,37 +341,45 @@ class VfdSignalMonitor extends ConsumerWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      GestureDetector(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: preview.cliCommand));
-                          ref.read(toastProvider.notifier).show(
-                                'CLI command copied to clipboard.',
-                                level: AeroToastLevel.ok,
-                              );
-                        },
-                        child: Text(
-                          'COPY',
-                          style: aeroMonoStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: aero.vfdCyan,
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(
+                              ClipboardData(text: preview.cliCommand),
+                            );
+                            ref.read(toastProvider.notifier).show(
+                                  'CLI command copied to clipboard.',
+                                  level: AeroToastLevel.ok,
+                                );
+                          },
+                          child: Text(
+                            'COPY',
+                            style: aeroMonoStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: aero.vfdCyan,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      GestureDetector(
-                        onTap: () {
-                          NativeBridge.instance.shareText(
-                            subject: 'MV Restore Deck CLI Command',
-                            text: preview.cliCommand,
-                          );
-                        },
-                        child: Text(
-                          'SHARE',
-                          style: aeroMonoStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: aero.accentAqua,
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () {
+                            NativeBridge.instance.shareText(
+                              subject: 'MV Restore Deck CLI Command',
+                              text: preview.cliCommand,
+                            );
+                          },
+                          child: Text(
+                            'SHARE',
+                            style: aeroMonoStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: aero.accentAqua,
+                            ),
                           ),
                         ),
                       ),
@@ -389,7 +388,7 @@ class VfdSignalMonitor extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              SelectableText(
+              AeroSelectableText(
                 preview.cliCommand,
                 style: aeroMonoStyle(
                   fontSize: 10.4,
@@ -408,7 +407,7 @@ class VfdSignalMonitor extends ConsumerWidget {
     return AeroGlassPanel(
       title: 'VFD Signal Monitor',
       subtitle: 'Live canvas math & GPU guardrails',
-      icon: Icons.monitor_heart_rounded,
+      glyph: AeroGlyph.vfd,
       elevated: true,
       child: body,
     );

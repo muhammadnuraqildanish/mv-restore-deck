@@ -219,6 +219,116 @@ class DriveRestClient {
     return out;
   }
 
+  /// List DVD sources inside [workDir]: `VIDEO_TS` / DVD folders (prioritized at
+  /// top, excluding `chunks`) plus `.iso`, `.img`, `.vob`, `.mkv`, `.mpg` files.
+  Future<List<DriveFileEntry>> listDvdSources(String workDir) async {
+    final folderId = await ensureFolderPath(workDir, create: false);
+    final raw = await listFolder(folderId);
+    final folders = <DriveFileEntry>[];
+    final files = <DriveFileEntry>[];
+
+    for (final item in raw) {
+      final name = (item['name'] ?? '').toString();
+      final mime = (item['mimeType'] ?? '').toString();
+      if (name.startsWith('.') || name.endsWith('.part')) continue;
+
+      if (mime == folderMime) {
+        if (name.toLowerCase() == 'chunks') continue;
+        folders.add(
+          DriveFileEntry(
+            index: 0,
+            id: (item['id'] ?? '').toString(),
+            name: name,
+            sizeBytes: 0,
+            mimeType: mime,
+            modifiedTime: (item['modifiedTime'] ?? '').toString(),
+          ),
+        );
+        continue;
+      }
+
+      final ext = p.extension(name).toLowerCase();
+      if (!dvdExtensions.contains(ext)) continue;
+      final size = int.tryParse((item['size'] ?? '0').toString()) ?? 0;
+      if (size <= 0) continue;
+      files.add(
+        DriveFileEntry(
+          index: 0,
+          id: (item['id'] ?? '').toString(),
+          name: name,
+          sizeBytes: size,
+          mimeType: mime,
+          modifiedTime: (item['modifiedTime'] ?? '').toString(),
+        ),
+      );
+    }
+
+    // Put VIDEO_TS folder first, then other folders, then ISO/VOB/MKV files
+    folders.sort((a, b) {
+      final aVts = a.name.toUpperCase() == 'VIDEO_TS' ? 0 : 1;
+      final bVts = b.name.toUpperCase() == 'VIDEO_TS' ? 0 : 1;
+      if (aVts != bVts) return aVts.compareTo(bVts);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+    final combined = <DriveFileEntry>[...folders, ...files];
+    return <DriveFileEntry>[
+      for (var i = 0; i < combined.length; i++)
+        DriveFileEntry(
+          index: i + 1,
+          id: combined[i].id,
+          name: combined[i].name,
+          sizeBytes: combined[i].sizeBytes,
+          mimeType: combined[i].mimeType,
+          modifiedTime: combined[i].modifiedTime,
+        ),
+    ];
+  }
+
+  /// Resumable-upload every non-hidden file inside a local directory (such as a
+  /// `VIDEO_TS` folder) into `<workDir>/<folderName>/` on Google Drive.
+  Future<String> uploadDirectoryResumable(
+    Directory localDir,
+    String workDir, {
+    String? remoteFolderName,
+    void Function(int fileIdx, int totalFiles, String fileName, int sent, int total)?
+        onProgress,
+  }) async {
+    final files = localDir
+        .listSync(followLinks: false)
+        .whereType<File>()
+        .where((f) => !p.basename(f.path).startsWith('.'))
+        .toList()
+      ..sort(
+        (a, b) => p.basename(a.path).toLowerCase().compareTo(
+              p.basename(b.path).toLowerCase(),
+            ),
+      );
+    if (files.isEmpty) {
+      throw ColabApiException('Selected folder contains no files to upload: ${localDir.path}');
+    }
+
+    final targetName = (remoteFolderName != null && remoteFolderName.trim().isNotEmpty)
+        ? remoteFolderName.trim()
+        : p.basename(localDir.path);
+    final cleanWork = workDir.trim().replaceAll(RegExp(r'/+$'), '');
+    final remoteFolderPath = cleanWork.isEmpty ? targetName : '$cleanWork/$targetName';
+    final folderId = await ensureFolderPath(remoteFolderPath, create: true);
+
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      final fname = p.basename(f.path);
+      await uploadFileResumable(
+        f,
+        folderId,
+        fname,
+        onProgress: (sent, total) =>
+            onProgress?.call(i + 1, files.length, fname, sent, total),
+      );
+    }
+    return targetName;
+  }
+
   /// Range-resumable Drive file download (16 MiB pieces) with `.part` + atomic rename.
   Future<File> downloadFile(
     String fileId,

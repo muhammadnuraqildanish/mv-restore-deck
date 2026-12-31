@@ -123,6 +123,7 @@ class JobOrchestrator {
     required Map<String, dynamic> jobPayload,
     String storageMode = 'drive',
     List<File> localInputFiles = const <File>[],
+    Map<String, File> localRelativeFiles = const <String, File>{},
     Directory? localDir,
     Directory? downloadDir,
     bool autoDisconnect = true,
@@ -149,6 +150,24 @@ class JobOrchestrator {
         final size = await src.length();
         log('[Upload] Streaming local input "$fname" (${formatBytes(size)}) in 24 MiB chunks -> /$remoteDst ...');
         await rtProxy.uploadFile(src, remoteDst);
+      }
+
+      if (localRelativeFiles.isNotEmpty) {
+        final sortedRel = localRelativeFiles.keys.toList()..sort();
+        final ensuredDirs = <String>{workRel};
+        for (final rel in sortedRel) {
+          final src = localRelativeFiles[rel]!;
+          final cleanRel = rel.replaceAll('\\', '/').replaceFirst(RegExp(r'^/+'), '');
+          final remoteDst = '$workRel/$cleanRel';
+          final parentDir = p.posix.dirname(remoteDst);
+          if (parentDir != '.' && !ensuredDirs.contains(parentDir)) {
+            await rtProxy.ensureRemoteDir(parentDir);
+            ensuredDirs.add(parentDir);
+          }
+          final size = await src.length();
+          log('[Upload] Streaming "$cleanRel" (${formatBytes(size)}) -> /$remoteDst ...');
+          await rtProxy.uploadFile(src, remoteDst);
+        }
       }
 
       if (localDir != null) {

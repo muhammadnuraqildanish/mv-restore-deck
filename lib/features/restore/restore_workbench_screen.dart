@@ -1,7 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../core/models/pipeline_config.dart';
@@ -9,10 +9,12 @@ import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/drive_file_browser_dialog.dart';
 
-/// Module 1 — Restore & Upscale Workbench (Full Stage 2-4 Parity with v2.2.1).
+/// Module 1 — Restore & Upscale Workbench (Pure-Widgets Windows 7 Aero Glass).
+/// Full Stage 2–4 parity with zero Material widgets and zero truncated labels.
 class RestoreWorkbenchScreen extends ConsumerWidget {
   const RestoreWorkbenchScreen({super.key});
 
@@ -57,36 +59,36 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
     final notifier = ref.read(restoreFormProvider.notifier);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 18),
       children: <Widget>[
-        // 1. Glossy 2000s Quality Preset Deck (Swipe-snap on Phone, wrap grid on Desktop)
+        // 1. Mastering Quality Presets (Windows 7 Aero Glass Window)
         AeroGlassPanel(
           title: 'Mastering Quality Presets',
-          subtitle: '1-tap tuned Stage 2–4 configurations (mirrors Colab notebook)',
-          icon: Icons.auto_awesome_rounded,
+          subtitle: '1-tap Stage 2–4 profiles synced with Colab notebook',
+          glyph: AeroGlyph.restorePrism,
           enableHoverSheen: true,
           child: LayoutBuilder(
             builder: (context, box) {
-              final narrow = box.maxWidth < 600;
+              final narrow = box.maxWidth < 580;
               final cards = qualityPresetOptions.map((key) {
                 final preset = qualityPresets[key]!;
                 final selected = cfg.qualityPreset == key;
-                return _GlossyPresetPad(
+                return _Win7PresetTile(
                   preset: preset,
                   selected: selected,
-                  width: narrow ? 235 : null,
+                  width: narrow ? 214 : null,
                   onTap: () => notifier.applyPreset(key),
                 );
               }).toList();
 
               if (narrow) {
                 return SizedBox(
-                  height: 112,
+                  height: 94,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     itemCount: cards.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, __) => const SizedBox(width: 7),
                     itemBuilder: (_, i) => cards[i],
                   ),
                 );
@@ -106,56 +108,56 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
             },
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // 2. Storage Mode & Media Source Deck
+        // 2. Storage Mode & Source Input
         AeroGlassPanel(
           title: 'Storage Mode & Source Input',
-          subtitle: 'Google Drive REST v3 (datacenter speed) or Local 24 MiB chunk streaming',
-          icon: Icons.folder_special_rounded,
+          subtitle: 'Google Drive REST v3 or Local 24 MiB chunk streaming',
+          glyph: AeroGlyph.folder,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: form.storageMode,
-                segments: const <({String value, String label, IconData? icon})>[
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
                   (
                     value: 'drive',
-                    label: 'Google Drive (MyDrive/upscale)',
-                    icon: Icons.add_to_drive_rounded,
+                    label: 'Google Drive',
+                    glyph: AeroGlyph.cloud,
                   ),
                   (
                     value: 'local',
-                    label: 'Local Device (24 MB Chunks)',
-                    icon: Icons.sd_storage_rounded,
+                    label: 'Local Device',
+                    glyph: AeroGlyph.storage,
                   ),
                 ],
                 onChanged: (mode) =>
                     notifier.updateForm((s) => s.copyWith(storageMode: mode)),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'Input Video / Batch Queue',
-                helperTag: 'index · filename · 1,2 · batch_all · auto_latest_prepped',
+                helperTag: '1 · filename · 1,2 · batch_all',
                 value: cfg.inputVideo,
                 mono: true,
                 hintText: form.storageMode == 'drive'
-                    ? '1 or video.mkv or 1,2 or batch_all'
+                    ? '1 or video.mkv or batch_all'
                     : '/path/to/video.mkv',
                 onChanged: (v) =>
                     notifier.updateConfig((c) => c.copyWith(inputVideo: v)),
                 trailing: form.storageMode == 'drive'
                     ? AeroGelButton(
                         label: 'Drive',
-                        icon: Icons.cloud_queue_rounded,
+                        glyph: AeroGlyph.cloud,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () => _browseDrive(context, ref),
                       )
                     : AeroGelButton(
-                        label: 'Pick File',
-                        icon: Icons.video_library_rounded,
+                        label: 'Browse',
+                        glyph: AeroGlyph.videoFile,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () => _pickLocalInput(ref),
@@ -166,12 +168,13 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: <Widget>[
-                  _quickChip(aero, '#1 First Video', () {
+                  _quickChip(aero, '#1 First', () {
                     notifier.updateConfig((c) => c.copyWith(inputVideo: '1'));
                   }),
                   _quickChip(aero, 'batch_all', () {
-                    notifier
-                        .updateConfig((c) => c.copyWith(inputVideo: 'batch_all'));
+                    notifier.updateConfig(
+                      (c) => c.copyWith(inputVideo: 'batch_all'),
+                    );
                   }),
                   _quickChip(aero, 'auto_latest_prepped', () {
                     notifier.updateConfig(
@@ -184,7 +187,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                     }),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               if (form.storageMode == 'drive')
                 _ResponsiveTwoCol(
                   left: AeroTextField(
@@ -195,10 +198,10 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                         notifier.updateForm((s) => s.copyWith(workDir: v)),
                   ),
                   right: AeroTextField(
-                    label: 'Optional Local Mirror Download Dir',
+                    label: 'Optional Local Mirror Dir',
                     value: form.downloadDir,
                     mono: true,
-                    hintText: '(leave blank for Drive only)',
+                    hintText: '(blank = Drive only)',
                     onChanged: (v) =>
                         notifier.updateForm((s) => s.copyWith(downloadDir: v)),
                   ),
@@ -214,29 +217,29 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // 3. Stage 2 — Diffusion Super-Resolution Upscaler
+        // 3. Stage 2 — Diffusion Super-Resolution
         AeroGlassPanel(
           title: 'Stage 2 · Diffusion Super-Resolution',
-          subtitle: 'FlashVSR+ streaming (Triton/SDPA) or SeedVR2 (9 verified models)',
-          icon: Icons.hd_rounded,
+          subtitle: 'FlashVSR+ streaming (Triton/SDPA) or SeedVR2 (9 models)',
+          glyph: AeroGlyph.bolt,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: cfg.upscalerEngine,
-                segments: const <({String value, String label, IconData? icon})>[
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
                   (
                     value: 'flashvsr_plus',
-                    label: 'FlashVSR+ Streaming',
-                    icon: Icons.flash_on_rounded,
+                    label: 'FlashVSR+',
+                    glyph: AeroGlyph.bolt,
                   ),
                   (
                     value: 'seedvr2',
-                    label: 'SeedVR2 Diffusion (9 Models)',
-                    icon: Icons.blur_on_rounded,
+                    label: 'SeedVR2 (9 Models)',
+                    glyph: AeroGlyph.restorePrism,
                   ),
                 ],
                 onChanged: (eng) => notifier.updateConfig(
@@ -244,7 +247,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                   switchToCustomIfPreset: true,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               _ResponsiveTwoCol(
                 left: AeroDropdown<String>(
                   label: 'Target Resolution & Aspect',
@@ -321,7 +324,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'Pre-Stage BWDIF Deinterlace',
-                subtitle: 'Enable only for un-prepped interlaced sources (prefer Tool 1 for DVD telecine)',
+                subtitle: 'Enable only for un-prepped interlaced video (prefer Tool 1 for DVD telecine)',
                 value: cfg.useDeinterlace,
                 onChanged: (v) =>
                     notifier.updateConfig((c) => c.copyWith(useDeinterlace: v)),
@@ -329,13 +332,13 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // 4. Stage 3 & Stage 4 — Frame Interpolation, Export, Film Grain & Audio
+        // 4. Stages 3–4 — Frame Interpolation, Export, Film Grain & Audio
         AeroGlassPanel(
-          title: 'Stages 3–4 · Frame Interpolation, Export & Finishing',
-          subtitle: 'GIMM-VFI / RIFE, 10-bit HEVC / ProRes 422 HQ, 35mm Luma Grain & EBU R128',
-          icon: Icons.movie_filter_rounded,
+          title: 'Stages 3–4 · VFI, Export, Grain & Audio',
+          subtitle: 'GIMM-VFI / RIFE, 10-bit HEVC / ProRes 422 HQ, 35mm Grain & EBU R128',
+          glyph: AeroGlyph.videoFile,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -387,7 +390,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                   ),
                 ),
                 right: AeroDropdown<String>(
-                  label: 'Post-Scale 35mm Film Grain (Luma-Only)',
+                  label: 'Post-Scale 35mm Film Grain',
                   value: cfg.filmGrain,
                   items: filmGrainOptions,
                   itemLabel: (g) => switch (g) {
@@ -436,13 +439,13 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // 5. Chunking, Test Clip & Colab GPU Priority Ladder
         AeroGlassPanel(
-          title: 'Chunking, Test Clip & Colab GPU Priority Ladder',
+          title: 'Chunking, Test Clip & Colab GPU Ladder',
           subtitle: 'Checkpoints save per chunk to MyDrive/upscale/chunks/ or Local dir',
-          icon: Icons.memory_rounded,
+          glyph: AeroGlyph.cloud,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,7 +468,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                 ),
                 b: AeroTextField(
                   label: 'Test Clip Seconds',
-                  helperTag: '0 = full video',
+                  helperTag: '0 = full',
                   value: cfg.testSeconds.toString(),
                   mono: true,
                   keyboardType: TextInputType.number,
@@ -492,11 +495,11 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                   },
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               _ResponsiveTwoCol(
                 left: AeroTextField(
                   label: 'GPU Fallback Ladder',
-                  helperTag: 'auto · G4,A100,L4 · L4,T4',
+                  helperTag: 'auto · G4,A100,L4',
                   value: form.gpuLadder,
                   mono: true,
                   onChanged: (v) =>
@@ -539,7 +542,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                   label: 'Attach Existing Runtime (Optional)',
                   value: form.runtimeName,
                   mono: true,
-                  hintText: 'runtimes/... (leave blank to auto-acquire)',
+                  hintText: 'runtimes/...',
                   onChanged: (v) =>
                       notifier.updateForm((s) => s.copyWith(runtimeName: v)),
                 ),
@@ -554,7 +557,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'Auto-Disconnect GPU After Verified Output',
-                subtitle: 'Calls DELETE /v1beta/{runtime} strictly after output persistence check (Recommended)',
+                subtitle: 'Calls DELETE /v1beta/{runtime} strictly after output persistence check',
                 value: !form.keepRuntime,
                 onChanged: (autoDisc) => notifier.updateForm(
                   (s) => s.copyWith(keepRuntime: !autoDisc),
@@ -574,16 +577,16 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                 onChanged: (hi) =>
                     notifier.updateForm((s) => s.copyWith(standardMem: !hi)),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: blocked
                         ? 'Blocked by GPU Guardrail'
-                        : 'Launch Restore Job on Colab API',
-                    icon: Icons.rocket_launch_rounded,
+                        : 'Launch Restore Job',
+                    glyph: blocked ? AeroGlyph.error : AeroGlyph.bolt,
                     variant: blocked
                         ? AeroButtonVariant.danger
                         : AeroButtonVariant.primary,
@@ -594,7 +597,7 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
                   ),
                   AeroGelButton(
                     label: 'Copy Synced CLI',
-                    icon: Icons.copy_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: preview.cliCommand));
@@ -614,13 +617,13 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
   }
 
   Widget _quickChip(AeroThemeData aero, String text, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         child: AeroBadge(text: text, mono: true),
       ),
     );
@@ -642,8 +645,9 @@ class RestoreWorkbenchScreen extends ConsumerWidget {
   }
 }
 
-class _GlossyPresetPad extends StatelessWidget {
-  const _GlossyPresetPad({
+/// Windows 7 Explorer-style Glossy Selectable Preset Tile.
+class _Win7PresetTile extends StatefulWidget {
+  const _Win7PresetTile({
     required this.preset,
     required this.selected,
     required this.onTap,
@@ -656,52 +660,74 @@ class _GlossyPresetPad extends StatelessWidget {
   final double? width;
 
   @override
+  State<_Win7PresetTile> createState() => _Win7PresetTileState();
+}
+
+class _Win7PresetTileState extends State<_Win7PresetTile> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
     final aero = AeroThemeData.of(context);
+    final active = widget.selected;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          onTap();
+          widget.onTap();
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: width,
-          padding: const EdgeInsets.all(10),
+        child: Container(
+          width: widget.width,
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4.5),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              stops: const <double>[0.0, 0.45, 1.0],
-              colors: selected
-                  ? <Color>[
-                      aero.accentPrimary.withValues(alpha: aero.isDark ? 0.42 : 0.30),
-                      aero.accentPrimary.withValues(alpha: aero.isDark ? 0.22 : 0.14),
-                      aero.accentAqua.withValues(alpha: aero.isDark ? 0.18 : 0.10),
-                    ]
-                  : <Color>[
-                      aero.isDark
-                          ? const Color(0xFF23364C)
-                          : const Color(0xF5FFFFFF),
-                      aero.isDark
-                          ? const Color(0xFF162435)
-                          : const Color(0xE8EAF4FD),
-                      aero.isDark
-                          ? const Color(0xFF101C2A)
-                          : const Color(0xE0D9EAF9),
-                    ],
+              stops: const <double>[0.0, 0.46, 0.48, 1.0],
+              colors: active
+                  ? (aero.isDark
+                      ? const <Color>[
+                          Color(0xAA2F8CE0),
+                          Color(0x991962B2),
+                          Color(0x99114E91),
+                          Color(0xAA1C70C7),
+                        ]
+                      : const <Color>[
+                          Color(0xFFF0FAFF),
+                          Color(0xFFD5EEFD),
+                          Color(0xFFB7E1FB),
+                          Color(0xFFDFF3FE),
+                        ])
+                  : (aero.isDark
+                      ? <Color>[
+                          _hover
+                              ? const Color(0xCC26486B)
+                              : const Color(0xCC1C3550),
+                          const Color(0xCC13263C),
+                          const Color(0xCC0D1D30),
+                          const Color(0xCC142940),
+                        ]
+                      : <Color>[
+                          const Color(0xFAFFFFFF),
+                          _hover
+                              ? const Color(0xF5EBF7FF)
+                              : const Color(0xF2EFF5FA),
+                          _hover
+                              ? const Color(0xF2D4ECFD)
+                              : const Color(0xEDE0EAF4),
+                          const Color(0xF5EDF4FA),
+                        ]),
             ),
             border: Border.all(
-              color: selected ? aero.accentAqua : aero.inputBorder,
-              width: selected ? 1.5 : 1,
+              color: active
+                  ? aero.inputFocusBorder
+                  : (_hover ? aero.selectionBorder : aero.inputBorder),
+              width: active ? 1.2 : 1.0,
             ),
-            boxShadow: selected
-                ? <BoxShadow>[
-                    BoxShadow(color: aero.accentGlow, blurRadius: 12),
-                  ]
-                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -710,18 +736,17 @@ class _GlossyPresetPad extends StatelessWidget {
               Row(
                 children: <Widget>[
                   AeroStatusLed(
-                    color: selected ? AeroLedColor.cyan : AeroLedColor.off,
+                    color: active ? AeroLedColor.cyan : AeroLedColor.off,
                     size: 8,
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      preset.title,
+                      widget.preset.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12.6,
+                      style: aeroUiStyle(
+                        fontSize: 12.2,
                         fontWeight: FontWeight.w700,
                         color: aero.textPrimary,
                       ),
@@ -729,22 +754,22 @@ class _GlossyPresetPad extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3.5),
               Text(
-                preset.subtitle,
+                widget.preset.subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: aeroMonoStyle(
-                  fontSize: 10.6,
-                  color: selected ? aero.accentPrimary : aero.textSecondary,
+                  fontSize: 10.3,
+                  color: active ? aero.accentAzure : aero.textSecondary,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
-                'GPUs: ${preset.recommendedGpus.take(3).join(' · ')}',
+                'GPUs: ${widget.preset.recommendedGpus.take(3).join(' · ')}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: aeroMonoStyle(fontSize: 9.8, color: aero.textMuted),
+                style: aeroMonoStyle(fontSize: 9.6, color: aero.textMuted),
               ),
             ],
           ),
@@ -763,10 +788,10 @@ class _ResponsiveTwoCol extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < 520) {
+        if (box.maxWidth < 500) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[left, const SizedBox(height: 10), right],
+            children: <Widget>[left, const SizedBox(height: 9), right],
           );
         }
         return Row(
@@ -796,14 +821,14 @@ class _ResponsiveThreeCol extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < 580) {
+        if (box.maxWidth < 560) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               a,
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               b,
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               c,
             ],
           );

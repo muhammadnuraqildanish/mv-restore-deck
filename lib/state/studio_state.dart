@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/constants/pipeline_constants.dart';
+import '../core/domain/dvd_folder_resolver.dart';
 import '../core/domain/gpu_planner.dart';
 import '../core/domain/resolution_math.dart';
 import '../core/models/colab_models.dart';
@@ -21,6 +21,7 @@ import '../core/services/drive_rest_client.dart';
 import '../core/services/http_transport.dart';
 import '../core/services/job_orchestrator.dart';
 import '../theme/aero_theme.dart';
+import '../widgets/aero_icons.dart';
 import '../widgets/aero_toast.dart';
 import 'native_bridge.dart';
 
@@ -33,56 +34,56 @@ enum StudioModule {
     'Restore Workbench',
     'Restore',
     'Stages 2-4 · Upscale, VFI & Export',
-    Icons.auto_fix_high_rounded,
+    AeroGlyph.restorePrism,
     1,
   ),
   jobs(
     'Jobs & Checkpoints',
     'Jobs',
     'Live VFD Console, Re-Attach & Cleaner',
-    Icons.terminal_rounded,
+    AeroGlyph.console,
     2,
   ),
   dvd(
     'Tool 0 · DVD Ripper',
     'DVD Rip',
     'Lossless VIDEO_TS / ISO -> MKV',
-    Icons.album_rounded,
+    AeroGlyph.dvdDisc,
     3,
   ),
   source(
     'Tool 1 · 720×480 Source',
     'Source Fix',
     'Telecine Probe, IVTC, Crop & 601->709',
-    Icons.tune_rounded,
+    AeroGlyph.sourceTune,
     4,
   ),
   mv(
     'Tool 2 · MV Cleanup & QC',
     'MV Clean',
     'VHS / DVD / TV Delogo & Cadence QC',
-    Icons.cleaning_services_rounded,
+    AeroGlyph.mvClean,
     5,
   ),
   compare(
     'Tool 3 · Compare',
     'Compare',
     'Side-by-Side, Split-Wipe & Contact Sheet',
-    Icons.compare_rounded,
+    AeroGlyph.compareSplit,
     6,
   ),
   audio(
     'Tool 4 · Audio Studio',
     'Audio',
     'AC-3/DTS->AAC, EBU R128 & FLAC Auto-Sync',
-    Icons.graphic_eq_rounded,
+    AeroGlyph.audioWave,
     7,
   ),
   colab(
     'Colab API & Runtimes',
     'Colab',
     'OAuth PKCE, ADC, GPU Specs & Stop All',
-    Icons.cloud_done_rounded,
+    AeroGlyph.cloud,
     8,
   );
 
@@ -90,14 +91,14 @@ enum StudioModule {
     this.title,
     this.shortTitle,
     this.subtitle,
-    this.icon,
+    this.glyph,
     this.shortcutIndex,
   );
 
   final String title;
   final String shortTitle;
   final String subtitle;
-  final IconData icon;
+  final AeroGlyph glyph;
   final int shortcutIndex;
 
   bool get isToolModule =>
@@ -165,9 +166,12 @@ final toastProvider =
 // Deck Appearance & Layout Settings (Persisted in SharedPreferences)
 // ---------------------------------------------------------------------------
 
+/// Shared state populated when a user drops a VIDEO_TS folder or .iso/.img onto the app.
+final droppedDvdSourceProvider = StateProvider<String?>((ref) => null);
+
 class DeckSettingsState {
   const DeckSettingsState({
-    this.themeMode = AeroThemeMode.obsidian,
+    this.themeMode = AeroThemeMode.crystal,
     this.glassQuality = AeroGlassQuality.full,
     this.layoutMode = DeckLayoutMode.auto,
   });
@@ -194,9 +198,9 @@ class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
     _load();
   }
 
-  static const _kTheme = 'aero_theme_mode_v3';
-  static const _kQuality = 'aero_glass_quality_v3';
-  static const _kLayout = 'aero_layout_mode_v3';
+  static const _kTheme = 'aero_theme_mode_v31';
+  static const _kQuality = 'aero_glass_quality_v31';
+  static const _kLayout = 'aero_layout_mode_v31';
 
   Future<void> _load() async {
     try {
@@ -207,7 +211,7 @@ class DeckSettingsNotifier extends StateNotifier<DeckSettingsState> {
       final loaded = DeckSettingsState(
         themeMode: (tIdx != null && tIdx < AeroThemeMode.values.length)
             ? AeroThemeMode.values[tIdx]
-            : AeroThemeMode.obsidian,
+            : AeroThemeMode.crystal,
         glassQuality: (qIdx != null && qIdx < AeroGlassQuality.values.length)
             ? AeroGlassQuality.values[qIdx]
             : AeroGlassQuality.full,
@@ -801,11 +805,17 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
   DriveBrowserNotifier(this._ref) : super(const DriveBrowserState());
   final Ref _ref;
 
-  Future<void> refresh(String workDir, {bool audioOnly = false}) async {
+  Future<void> refresh(
+    String workDir, {
+    bool audioOnly = false,
+    bool dvdMode = false,
+  }) async {
     state = state.copyWith(loading: true, error: '');
     try {
       final drive = _ref.read(authProvider.notifier).requireDriveClient();
-      final files = await drive.listMediaFiles(workDir, audioOnly: audioOnly);
+      final files = dvdMode
+          ? await drive.listDvdSources(workDir)
+          : await drive.listMediaFiles(workDir, audioOnly: audioOnly);
       state = state.copyWith(loading: false, files: files);
     } catch (e) {
       final msg = maskSecrets(e.toString());
@@ -814,7 +824,11 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
     }
   }
 
-  Future<void> uploadLocalFile(File file, String workDir) async {
+  Future<void> uploadLocalFile(
+    File file,
+    String workDir, {
+    bool dvdMode = false,
+  }) async {
     final fname = p.basename(file.path);
     state = state.copyWith(
       uploading: true,
@@ -840,7 +854,54 @@ class DriveBrowserNotifier extends StateNotifier<DriveBrowserState> {
             'Uploaded "$fname" to $workDir',
             level: AeroToastLevel.ok,
           );
-      await refresh(workDir);
+      await refresh(workDir, dvdMode: dvdMode);
+    } catch (e) {
+      final msg = maskSecrets(e.toString());
+      state = state.copyWith(uploading: false, error: msg);
+      _ref.read(toastProvider.notifier).show(msg, level: AeroToastLevel.err);
+    }
+  }
+
+  Future<void> uploadLocalDirectory(Directory dir, String workDir) async {
+    final info = inspectLocalDvdDirectory(dir);
+    if (info == null || info.files.isEmpty) {
+      _ref.read(toastProvider.notifier).show(
+            'Selected folder contains no readable files.',
+            level: AeroToastLevel.warn,
+          );
+      return;
+    }
+    final targetDir = info.resolvedDir;
+    final folderName = p.basename(targetDir.path);
+    state = state.copyWith(
+      uploading: true,
+      uploadProgress: 0.0,
+      uploadFilename: '$folderName/ (0/${info.files.length})',
+      error: '',
+    );
+    try {
+      final drive = _ref.read(authProvider.notifier).requireDriveClient();
+      final uploadedName = await drive.uploadDirectoryResumable(
+        targetDir,
+        workDir,
+        remoteFolderName: folderName.toUpperCase() == 'VIDEO_TS'
+            ? 'VIDEO_TS'
+            : folderName,
+        onProgress: (fileIdx, totalFiles, fileName, sent, total) {
+          final fileFrac = total > 0 ? sent / total : 1.0;
+          final overall = ((fileIdx - 1) + fileFrac) / totalFiles;
+          state = state.copyWith(
+            uploadProgress: overall.clamp(0.0, 1.0),
+            uploadFilename: '$folderName ($fileIdx/$totalFiles): $fileName',
+          );
+        },
+      );
+      state = state.copyWith(uploading: false, uploadProgress: 1.0);
+      _ref.read(toastProvider.notifier).show(
+            'Uploaded folder "$uploadedName/" (${info.files.length} files) to $workDir',
+            level: AeroToastLevel.ok,
+          );
+      await refresh(workDir, dvdMode: true);
     } catch (e) {
       final msg = maskSecrets(e.toString());
       state = state.copyWith(uploading: false, error: msg);
@@ -1148,6 +1209,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
     }
 
     final localFiles = <File>[];
+    final localRelativeFiles = <String, File>{};
     if (storageMode == 'local') {
       for (final key in const <String>[
         'input_video',
@@ -1158,6 +1220,24 @@ class JobsNotifier extends StateNotifier<JobsState> {
       ]) {
         final raw = (params[key] ?? '').toString().trim();
         if (raw.isEmpty) continue;
+
+        // Support importing an entire VIDEO_TS folder, parent DVD folder, or VIDEO_TS.IFO
+        final dvdFolder = key == 'source_path' ? inspectLocalDvdPath(raw) : null;
+        if (dvdFolder != null) {
+          if (dvdFolder.files.isEmpty) {
+            _ref.read(toastProvider.notifier).show(
+                  'Selected VIDEO_TS folder contains no readable files: $raw',
+                  level: AeroToastLevel.err,
+                );
+            return;
+          }
+          for (final child in dvdFolder.files) {
+            localRelativeFiles['VIDEO_TS/${p.basename(child.path)}'] = child;
+          }
+          params[key] = '$remoteWorkRoot/VIDEO_TS';
+          continue;
+        }
+
         final f = File(raw);
         if (f.existsSync()) {
           if (!localFiles.any((e) => e.path == f.path)) localFiles.add(f);
@@ -1223,6 +1303,7 @@ class JobsNotifier extends StateNotifier<JobsState> {
           jobPayload: remotePayload,
           storageMode: storageMode,
           localInputFiles: localFiles,
+          localRelativeFiles: localRelativeFiles,
           localDir: localDir,
           downloadDir: dlDir,
           autoDisconnect: !keepRuntime,

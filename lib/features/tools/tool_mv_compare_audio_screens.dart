@@ -1,7 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../core/domain/cli_builder.dart';
@@ -10,11 +10,12 @@ import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/drive_file_browser_dialog.dart';
 import '../../widgets/vfd_signal_well.dart';
 
-/// Module 5 — Tool 2 · MV Cleanup & QC (All 6 presets + VHS/TV/delogo/7.5 IRE/cadence/slate controls).
+/// Module 5 — Tool 2 · MV Cleanup & QC (6 presets + VHS/TV/delogo/7.5 IRE/cadence/slate).
 class ToolMvCleanupScreen extends ConsumerStatefulWidget {
   const ToolMvCleanupScreen({super.key});
 
@@ -86,7 +87,8 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
         'delogo_rect': _delogoRect.trim(),
         'fix_broadcast_levels': _broadcastLevels,
         'fix_color_601_to_709': _fix601,
-        'diagnostic_timestamp': _diagTs.trim().isEmpty ? '00:00:25' : _diagTs.trim(),
+        'diagnostic_timestamp':
+            _diagTs.trim().isEmpty ? '00:00:25' : _diagTs.trim(),
         'create_4way_clip': _create4Way,
         'grid_step': int.tryParse(_gridStep.trim()) ?? 64,
         'min_black_sec': double.tryParse(_minBlackSec.trim()) ?? 0.5,
@@ -100,25 +102,25 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
     final presetInfo = mvCleanupPresets[_preset];
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         AeroGlassPanel(
           title: 'Tool 2 · 90s/2000s MV Cleanup & Broadcast QC',
-          subtitle: '6 tuned cleanup presets, VHS head-switching crop, chroma shift, delogo grid, 7.5 IRE QC, 4-way cadence proof & black slate trim',
-          icon: Icons.cleaning_services_rounded,
+          subtitle: '6 presets, VHS crop, chroma shift, delogo grid, 7.5 IRE QC & cadence proof',
+          glyph: AeroGlyph.mvClean,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _storage,
-                segments: const <({String value, String label, IconData? icon})>[
-                  (value: 'drive', label: 'Google Drive', icon: Icons.add_to_drive_rounded),
-                  (value: 'local', label: 'Local Video', icon: Icons.sd_storage_rounded),
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
+                  (value: 'drive', label: 'Google Drive', glyph: AeroGlyph.cloud),
+                  (value: 'local', label: 'Local Video', glyph: AeroGlyph.storage),
                 ],
                 onChanged: (v) => setState(() => _storage = v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'Input Video',
                 value: _inputVideo,
@@ -127,7 +129,7 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                 trailing: _storage == 'drive'
                     ? AeroGelButton(
                         label: 'Drive',
-                        icon: Icons.cloud_queue_rounded,
+                        glyph: AeroGlyph.cloud,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () async {
@@ -141,8 +143,8 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                         },
                       )
                     : AeroGelButton(
-                        label: 'Pick',
-                        icon: Icons.video_library_rounded,
+                        label: 'Browse',
+                        glyph: AeroGlyph.videoFile,
                         variant: AeroButtonVariant.aqua,
                         compact: true,
                         onPressed: () async {
@@ -160,182 +162,138 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                       ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Tool 2 Action',
-                      value: _action,
-                      items: mvActionOptions,
-                      onChanged: (v) => setState(() => _action = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'MV Cleanup Preset (6 Presets)',
-                      value: _preset,
-                      items: mvPresetOptions,
-                      onChanged: _applyMvPreset,
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroDropdown<String>(
+                  label: 'Tool 2 Action',
+                  value: _action,
+                  items: mvActionOptions,
+                  onChanged: (v) => setState(() => _action = v),
+                ),
+                right: AeroDropdown<String>(
+                  label: 'MV Cleanup Preset (6 Presets)',
+                  value: _preset,
+                  items: mvPresetOptions,
+                  onChanged: _applyMvPreset,
+                ),
               ),
               if (presetInfo != null && presetInfo.description.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
                 Text(
                   presetInfo.description,
-                  style: TextStyle(fontSize: 11.5, color: aero.textSecondary),
+                  style: aeroUiStyle(fontSize: 11.4, color: aero.textSecondary),
                 ),
               ],
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'VHS Bottom Crop (px)',
-                      value: _vhsBottom,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() {
-                        _vhsBottom = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Side Overscan Crop (px)',
-                      value: _sideCrop,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() {
-                        _sideCrop = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Chroma Shift X',
-                      value: _chromaX,
-                      mono: true,
-                      onChanged: (v) => setState(() {
-                        _chromaX = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Chroma Shift Y',
-                      value: _chromaY,
-                      mono: true,
-                      onChanged: (v) => setState(() {
-                        _chromaY = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              _ResponsivePair(
+                left: AeroTextField(
+                  label: 'VHS Bottom Crop (px)',
+                  value: _vhsBottom,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() {
+                    _vhsBottom = v;
+                    _markCustom();
+                  }),
+                ),
+                right: AeroTextField(
+                  label: 'Side Overscan Crop (px)',
+                  value: _sideCrop,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() {
+                    _sideCrop = v;
+                    _markCustom();
+                  }),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Deblock',
-                      value: _deblock,
-                      items: deblockOptions,
-                      onChanged: (v) => setState(() {
-                        _deblock = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Denoise',
-                      value: _denoise,
-                      items: denoiseStrengthOptions,
-                      onChanged: (v) => setState(() {
-                        _denoise = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Broadcast Levels (7.5 IRE)',
-                      value: _broadcastLevels,
-                      items: broadcastLevelOptions,
-                      onChanged: (v) => setState(() {
-                        _broadcastLevels = v;
-                        _markCustom();
-                      }),
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroTextField(
+                  label: 'Chroma Shift X',
+                  value: _chromaX,
+                  mono: true,
+                  onChanged: (v) => setState(() {
+                    _chromaX = v;
+                    _markCustom();
+                  }),
+                ),
+                right: AeroTextField(
+                  label: 'Chroma Shift Y',
+                  value: _chromaY,
+                  mono: true,
+                  onChanged: (v) => setState(() {
+                    _chromaY = v;
+                    _markCustom();
+                  }),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'TV Bug Delogo Rect (x:y:w:h)',
-                      helperTag: 'find via logo_grid',
-                      value: _delogoRect,
-                      mono: true,
-                      hintText: 'e.g. 580:32:96:44',
-                      onChanged: (v) => setState(() => _delogoRect = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Diagnostic Timestamp',
-                      value: _diagTs,
-                      mono: true,
-                      onChanged: (v) => setState(() => _diagTs = v),
-                    ),
-                  ),
-                ],
+              _ResponsiveTriple(
+                a: AeroDropdown<String>(
+                  label: 'Deblock',
+                  value: _deblock,
+                  items: deblockOptions,
+                  onChanged: (v) => setState(() {
+                    _deblock = v;
+                    _markCustom();
+                  }),
+                ),
+                b: AeroDropdown<String>(
+                  label: 'Denoise',
+                  value: _denoise,
+                  items: denoiseStrengthOptions,
+                  onChanged: (v) => setState(() {
+                    _denoise = v;
+                    _markCustom();
+                  }),
+                ),
+                c: AeroDropdown<String>(
+                  label: 'Broadcast Levels (7.5 IRE)',
+                  value: _broadcastLevels,
+                  items: broadcastLevelOptions,
+                  onChanged: (v) => setState(() {
+                    _broadcastLevels = v;
+                    _markCustom();
+                  }),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Logo Grid Step (px)',
-                      value: _gridStep,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gridStep = v),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Min Black Slate (s)',
-                      value: _minBlackSec,
-                      mono: true,
-                      onChanged: (v) => setState(() => _minBlackSec = v),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Accelerator',
-                      value: _gpu,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gpu = v),
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroTextField(
+                  label: 'TV Bug Delogo Rect (x:y:w:h)',
+                  helperTag: 'find via logo_grid',
+                  value: _delogoRect,
+                  mono: true,
+                  hintText: 'e.g. 580:32:96:44',
+                  onChanged: (v) => setState(() => _delogoRect = v),
+                ),
+                right: AeroTextField(
+                  label: 'Diagnostic Timestamp',
+                  value: _diagTs,
+                  mono: true,
+                  onChanged: (v) => setState(() => _diagTs = v),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _ResponsiveTriple(
+                a: AeroTextField(
+                  label: 'Logo Grid Step (px)',
+                  value: _gridStep,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gridStep = v),
+                ),
+                b: AeroTextField(
+                  label: 'Min Black Slate (s)',
+                  value: _minBlackSec,
+                  mono: true,
+                  onChanged: (v) => setState(() => _minBlackSec = v),
+                ),
+                c: AeroTextField(
+                  label: 'Accelerator',
+                  value: _gpu,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gpu = v),
+                ),
               ),
               const SizedBox(height: 8),
               AeroDeckSwitch(
@@ -372,14 +330,14 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                 value: _losslessTrim,
                 onChanged: (v) => setState(() => _losslessTrim = v),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 13),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
-                    label: 'Run Tool 2 (MV Cleanup & QC)',
-                    icon: Icons.play_arrow_rounded,
+                    label: 'Run Tool 2 (MV Cleanup)',
+                    glyph: AeroGlyph.play,
                     variant: AeroButtonVariant.primary,
                     onPressed: () {
                       ref.read(jobsProvider.notifier).startToolJob(
@@ -392,7 +350,7 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                   ),
                   AeroGelButton(
                     label: 'Dry-Run CLI',
-                    icon: Icons.code_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       final cli = buildToolCliCommand(
@@ -415,7 +373,7 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     _dryRunCli,
                     style: aeroMonoStyle(
                       fontSize: 11,
@@ -432,7 +390,7 @@ class _ToolMvCleanupScreenState extends ConsumerState<ToolMvCleanupScreen> {
   }
 }
 
-/// Module 6 — Tool 3 · Before / After Compare (Side-by-side, split-wipe, stacked MP4 + contact sheet PNG).
+/// Module 6 — Tool 3 · Before / After Visual Comparison.
 class ToolCompareScreen extends ConsumerStatefulWidget {
   const ToolCompareScreen({super.key});
 
@@ -455,12 +413,15 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
 
   Map<String, dynamic> _buildParams() => <String, dynamic>{
         'before_video': _before.trim().isEmpty ? '1' : _before.trim(),
-        'after_video': _after.trim().isEmpty ? 'auto_latest_output' : _after.trim(),
+        'after_video':
+            _after.trim().isEmpty ? 'auto_latest_output' : _after.trim(),
         'mode': _mode,
         'start_time': _startTime.trim().isEmpty ? '0' : _startTime.trim(),
         'sample_seconds': int.tryParse(_sampleSeconds.trim()) ?? 10,
-        'label_left': _labelLeft.trim().isEmpty ? 'Original' : _labelLeft.trim(),
-        'label_right': _labelRight.trim().isEmpty ? 'Restored' : _labelRight.trim(),
+        'label_left':
+            _labelLeft.trim().isEmpty ? 'Original' : _labelLeft.trim(),
+        'label_right':
+            _labelRight.trim().isEmpty ? 'Restored' : _labelRight.trim(),
         'output_name': _outputName.trim(),
       };
 
@@ -468,32 +429,35 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
   Widget build(BuildContext context) {
     final form = ref.watch(restoreFormProvider);
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         AeroGlassPanel(
           title: 'Tool 3 · Before / After Visual Comparison',
-          subtitle: 'Generate side-by-side, animated split-wipe, or stacked MP4 plus 4-frame contact sheet PNG',
-          icon: Icons.compare_rounded,
+          subtitle: 'Side-by-side, split-wipe, or stacked MP4 + 4-frame contact sheet PNG',
+          glyph: AeroGlyph.compareSplit,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _storage,
-                segments: const <({String value, String label, IconData? icon})>[
-                  (value: 'drive', label: 'Google Drive', icon: Icons.add_to_drive_rounded),
-                  (value: 'local', label: 'Local Videos', icon: Icons.sd_storage_rounded),
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
+                  (value: 'drive', label: 'Google Drive', glyph: AeroGlyph.cloud),
+                  (value: 'local', label: 'Local Videos', glyph: AeroGlyph.storage),
                 ],
                 onChanged: (v) => setState(() => _storage = v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'Before (Original Source)',
                 value: _before,
                 mono: true,
                 onChanged: (v) => setState(() => _before = v),
                 trailing: AeroGelButton(
-                  label: _storage == 'drive' ? 'Drive' : 'Pick',
+                  label: _storage == 'drive' ? 'Drive' : 'Browse',
+                  glyph: _storage == 'drive'
+                      ? AeroGlyph.cloud
+                      : AeroGlyph.videoFile,
                   variant: AeroButtonVariant.aqua,
                   compact: true,
                   onPressed: () async {
@@ -521,7 +485,10 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
                 mono: true,
                 onChanged: (v) => setState(() => _after = v),
                 trailing: AeroGelButton(
-                  label: _storage == 'drive' ? 'Drive' : 'Pick',
+                  label: _storage == 'drive' ? 'Drive' : 'Browse',
+                  glyph: _storage == 'drive'
+                      ? AeroGlyph.cloud
+                      : AeroGlyph.videoFile,
                   variant: AeroButtonVariant.aqua,
                   compact: true,
                   onPressed: () async {
@@ -542,87 +509,63 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Comparison Layout Mode',
-                      value: _mode,
-                      items: compareModeOptions,
-                      onChanged: (v) => setState(() => _mode = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Start Timestamp',
-                      value: _startTime,
-                      mono: true,
-                      onChanged: (v) => setState(() => _startTime = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Sample Seconds',
-                      value: _sampleSeconds,
-                      mono: true,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() => _sampleSeconds = v),
-                    ),
-                  ),
-                ],
+              _ResponsiveTriple(
+                a: AeroDropdown<String>(
+                  label: 'Comparison Mode',
+                  value: _mode,
+                  items: compareModeOptions,
+                  onChanged: (v) => setState(() => _mode = v),
+                ),
+                b: AeroTextField(
+                  label: 'Start Timestamp',
+                  value: _startTime,
+                  mono: true,
+                  onChanged: (v) => setState(() => _startTime = v),
+                ),
+                c: AeroTextField(
+                  label: 'Sample Seconds',
+                  value: _sampleSeconds,
+                  mono: true,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => setState(() => _sampleSeconds = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Left / Top Label',
-                      value: _labelLeft,
-                      onChanged: (v) => setState(() => _labelLeft = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Right / Bottom Label',
-                      value: _labelRight,
-                      onChanged: (v) => setState(() => _labelRight = v),
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroTextField(
+                  label: 'Left / Top Label',
+                  value: _labelLeft,
+                  onChanged: (v) => setState(() => _labelLeft = v),
+                ),
+                right: AeroTextField(
+                  label: 'Right / Bottom Label',
+                  value: _labelRight,
+                  onChanged: (v) => setState(() => _labelRight = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Custom Output Name (Optional)',
-                      value: _outputName,
-                      mono: true,
-                      onChanged: (v) => setState(() => _outputName = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Accelerator',
-                      value: _gpu,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gpu = v),
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroTextField(
+                  label: 'Custom Output Name (Optional)',
+                  value: _outputName,
+                  mono: true,
+                  onChanged: (v) => setState(() => _outputName = v),
+                ),
+                right: AeroTextField(
+                  label: 'Accelerator',
+                  value: _gpu,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gpu = v),
+                ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 13),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Run Tool 3 (Generate Compare)',
-                    icon: Icons.play_arrow_rounded,
+                    glyph: AeroGlyph.play,
                     variant: AeroButtonVariant.primary,
                     onPressed: () {
                       ref.read(jobsProvider.notifier).startToolJob(
@@ -635,7 +578,7 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
                   ),
                   AeroGelButton(
                     label: 'Dry-Run CLI',
-                    icon: Icons.code_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       final cli = buildToolCliCommand(
@@ -658,7 +601,7 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     _dryRunCli,
                     style: aeroMonoStyle(
                       fontSize: 11,
@@ -675,7 +618,7 @@ class _ToolCompareScreenState extends ConsumerState<ToolCompareScreen> {
   }
 }
 
-/// Module 7 — Tool 4 · Audio Studio (AC-3/DTS->AAC copy-video, EBU R128 loudnorm, FFT FLAC/WAV auto-sync & PAL 4.096% speed fix).
+/// Module 7 — Tool 4 · Audio Studio.
 class ToolAudioStudioScreen extends ConsumerStatefulWidget {
   const ToolAudioStudioScreen({super.key});
 
@@ -714,32 +657,35 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
   Widget build(BuildContext context) {
     final form = ref.watch(restoreFormProvider);
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         AeroGlassPanel(
-          title: 'Tool 4 · Audio Studio & Studio FLAC/WAV Auto-Sync',
-          subtitle: 'AC-3/DTS -> AAC copy-video, 2-pass EBU R128 loudnorm, FFT cross-correlation auto-sync & PAL 4.096% speed fix',
-          icon: Icons.graphic_eq_rounded,
+          title: 'Tool 4 · Audio Studio & FLAC/WAV Auto-Sync',
+          subtitle: 'AC-3/DTS->AAC copy-video, 2-pass EBU R128, FFT auto-sync & PAL fix',
+          glyph: AeroGlyph.audioWave,
           enableHoverSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _storage,
-                segments: const <({String value, String label, IconData? icon})>[
-                  (value: 'drive', label: 'Google Drive', icon: Icons.add_to_drive_rounded),
-                  (value: 'local', label: 'Local Media', icon: Icons.sd_storage_rounded),
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
+                  (value: 'drive', label: 'Google Drive', glyph: AeroGlyph.cloud),
+                  (value: 'local', label: 'Local Media', glyph: AeroGlyph.storage),
                 ],
                 onChanged: (v) => setState(() => _storage = v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AeroTextField(
                 label: 'Target Video File',
                 value: _inputVideo,
                 mono: true,
                 onChanged: (v) => setState(() => _inputVideo = v),
                 trailing: AeroGelButton(
-                  label: _storage == 'drive' ? 'Drive' : 'Pick',
+                  label: _storage == 'drive' ? 'Drive' : 'Browse',
+                  glyph: _storage == 'drive'
+                      ? AeroGlyph.cloud
+                      : AeroGlyph.videoFile,
                   variant: AeroButtonVariant.aqua,
                   compact: true,
                   onPressed: () async {
@@ -761,13 +707,14 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
               ),
               const SizedBox(height: 10),
               AeroTextField(
-                label: 'External Studio Audio (FLAC / WAV / M4A — Optional)',
-                helperTag: 'replaces DVD audio with studio master',
+                label: 'External Studio Audio (FLAC / WAV / M4A)',
+                helperTag: 'optional studio master',
                 value: _externalAudio,
                 mono: true,
                 onChanged: (v) => setState(() => _externalAudio = v),
                 trailing: AeroGelButton(
-                  label: _storage == 'drive' ? 'Drive Audio' : 'Pick Audio',
+                  label: _storage == 'drive' ? 'Drive' : 'Audio',
+                  glyph: AeroGlyph.audioWave,
                   variant: AeroButtonVariant.aqua,
                   compact: true,
                   onPressed: () async {
@@ -793,63 +740,46 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Audio Codec Mode',
-                      value: _audioMode,
-                      items: audioModeOptions,
-                      onChanged: (v) => setState(() => _audioMode = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: '2-Pass EBU R128 Loudnorm',
-                      value: _normalizeLufs,
-                      items: loudnormOptions,
-                      itemLabel: (l) => l == 'off' ? 'Off' : '$l LUFS',
-                      onChanged: (v) => setState(() => _normalizeLufs = v),
-                    ),
-                  ),
-                ],
+              _ResponsivePair(
+                left: AeroDropdown<String>(
+                  label: 'Audio Codec Mode',
+                  value: _audioMode,
+                  items: audioModeOptions,
+                  onChanged: (v) => setState(() => _audioMode = v),
+                ),
+                right: AeroDropdown<String>(
+                  label: '2-Pass EBU R128 Loudnorm',
+                  value: _normalizeLufs,
+                  items: loudnormOptions,
+                  itemLabel: (l) => l == 'off' ? 'Off' : '$l LUFS',
+                  onChanged: (v) => setState(() => _normalizeLufs = v),
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Manual Audio Delay (ms)',
-                      value: _delayMs,
-                      mono: true,
-                      onChanged: (v) => setState(() => _delayMs = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Output Filename (Optional)',
-                      value: _outputName,
-                      mono: true,
-                      onChanged: (v) => setState(() => _outputName = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroTextField(
-                      label: 'Accelerator',
-                      value: _gpu,
-                      mono: true,
-                      onChanged: (v) => setState(() => _gpu = v),
-                    ),
-                  ),
-                ],
+              _ResponsiveTriple(
+                a: AeroTextField(
+                  label: 'Manual Audio Delay (ms)',
+                  value: _delayMs,
+                  mono: true,
+                  onChanged: (v) => setState(() => _delayMs = v),
+                ),
+                b: AeroTextField(
+                  label: 'Output Filename (Optional)',
+                  value: _outputName,
+                  mono: true,
+                  onChanged: (v) => setState(() => _outputName = v),
+                ),
+                c: AeroTextField(
+                  label: 'Accelerator',
+                  value: _gpu,
+                  mono: true,
+                  onChanged: (v) => setState(() => _gpu = v),
+                ),
               ),
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'FFT Cross-Correlation Auto-Sync (External Audio)',
-                subtitle: 'Sub-millisecond alignment between video track and studio FLAC/WAV master',
+                subtitle: 'Sub-millisecond alignment between video & studio FLAC/WAV master',
                 value: _autoSync,
                 onChanged: (v) => setState(() => _autoSync = v),
               ),
@@ -865,14 +795,14 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
                 value: _pitchPreserving,
                 onChanged: (v) => setState(() => _pitchPreserving = v),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 13),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Run Tool 4 (Audio Studio)',
-                    icon: Icons.play_arrow_rounded,
+                    glyph: AeroGlyph.play,
                     variant: AeroButtonVariant.primary,
                     onPressed: () {
                       ref.read(jobsProvider.notifier).startToolJob(
@@ -885,7 +815,7 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
                   ),
                   AeroGelButton(
                     label: 'Dry-Run CLI',
-                    icon: Icons.code_rounded,
+                    glyph: AeroGlyph.copy,
                     variant: AeroButtonVariant.aqua,
                     onPressed: () {
                       final cli = buildToolCliCommand(
@@ -908,7 +838,7 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     _dryRunCli,
                     style: aeroMonoStyle(
                       fontSize: 11,
@@ -921,6 +851,75 @@ class _ToolAudioStudioScreenState extends ConsumerState<ToolAudioStudioScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ResponsivePair extends StatelessWidget {
+  const _ResponsivePair({required this.left, required this.right});
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 460) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[left, const SizedBox(height: 9), right],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: left),
+            const SizedBox(width: 10),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ResponsiveTriple extends StatelessWidget {
+  const _ResponsiveTriple({
+    required this.a,
+    required this.b,
+    required this.c,
+  });
+  final Widget a;
+  final Widget b;
+  final Widget c;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              a,
+              const SizedBox(height: 9),
+              b,
+              const SizedBox(height: 9),
+              c,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: a),
+            const SizedBox(width: 10),
+            Expanded(child: b),
+            const SizedBox(width: 10),
+            Expanded(child: c),
+          ],
+        );
+      },
     );
   }
 }

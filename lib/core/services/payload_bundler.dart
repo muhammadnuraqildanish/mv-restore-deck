@@ -403,15 +403,37 @@ def main() -> int:
                         if picked_dvd.get("mimeType") == "application/vnd.google-apps.folder":
                             vts_dir = WORK_ROOT / str(picked_dvd["name"])
                             vts_dir.mkdir(parents=True, exist_ok=True)
-                            for child in drive_client.list_folder(str(picked_dvd["id"])):
-                                if child.get("mimeType") == "application/vnd.google-apps.folder":
-                                    continue
-                                drive_client.download_file(
-                                    str(child["id"]),
-                                    vts_dir / str(child["name"]),
-                                    expected_size=int(child.get("size") or 0) or None,
-                                )
-                            tparams["source_path"] = str(vts_dir)
+                            children = drive_client.list_folder(str(picked_dvd["id"]))
+                            nested_vts = next(
+                                (
+                                    c for c in children
+                                    if c.get("mimeType") == "application/vnd.google-apps.folder"
+                                    and str(c.get("name") or "").upper() == "VIDEO_TS"
+                                ),
+                                None,
+                            )
+                            if nested_vts is not None:
+                                sub_dir = vts_dir / "VIDEO_TS"
+                                sub_dir.mkdir(parents=True, exist_ok=True)
+                                for child in drive_client.list_folder(str(nested_vts["id"])):
+                                    if child.get("mimeType") == "application/vnd.google-apps.folder":
+                                        continue
+                                    drive_client.download_file(
+                                        str(child["id"]),
+                                        sub_dir / str(child["name"]),
+                                        expected_size=int(child.get("size") or 0) or None,
+                                    )
+                                tparams["source_path"] = str(sub_dir)
+                            else:
+                                for child in children:
+                                    if child.get("mimeType") == "application/vnd.google-apps.folder":
+                                        continue
+                                    drive_client.download_file(
+                                        str(child["id"]),
+                                        vts_dir / str(child["name"]),
+                                        expected_size=int(child.get("size") or 0) or None,
+                                    )
+                                tparams["source_path"] = str(vts_dir)
                         else:
                             dst = WORK_ROOT / str(picked_dvd["name"])
                             drive_client.download_file(

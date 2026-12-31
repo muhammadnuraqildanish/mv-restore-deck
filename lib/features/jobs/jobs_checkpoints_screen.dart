@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/pipeline_constants.dart';
 import '../../state/native_bridge.dart';
@@ -10,10 +10,11 @@ import '../../state/studio_state.dart';
 import '../../theme/aero_theme.dart';
 import '../../widgets/aero_controls.dart';
 import '../../widgets/aero_glass_panel.dart';
+import '../../widgets/aero_icons.dart';
 import '../../widgets/aero_toast.dart';
 import '../../widgets/vfd_signal_well.dart';
 
-/// Module 2 — Live Streaming VFD Job Console, Detached Re-Attach & Dry-Run-First Checkpoint Cleaner.
+/// Module 2 — Live Streaming VFD Job Console, Detached Re-Attach & Checkpoint Cleaner.
 class JobsCheckpointsScreen extends ConsumerStatefulWidget {
   const JobsCheckpointsScreen({super.key});
 
@@ -44,7 +45,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
     final selected = jobsState.selectedJob;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 20),
       children: <Widget>[
         // 1. Live Streaming VFD Console
         AeroGlassPanel(
@@ -53,8 +54,8 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
               : 'Live VFD Remote Job Console',
           subtitle: selected != null
               ? '${selected.jobId} · ${selected.storageMode.toUpperCase()} storage'
-              : 'Launch a restore/tool job or re-attach a detached Colab job below',
-          icon: Icons.terminal_rounded,
+              : 'Launch a restore/tool job or re-attach a detached Colab job',
+          glyph: AeroGlyph.console,
           elevated: true,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -67,13 +68,13 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                         : selected.state == 'failed'
                             ? AeroLedColor.red
                             : AeroLedColor.amber,
-                size: 10,
+                size: 9.5,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
               AeroGelButton(
-                label: 'Re-Attach Latest',
-                icon: Icons.link_rounded,
-                variant: AeroButtonVariant.aqua,
+                label: 'Re-Attach',
+                glyph: AeroGlyph.link,
+                variant: AeroButtonVariant.glass,
                 compact: true,
                 onPressed: () =>
                     ref.read(jobsProvider.notifier).attachSavedJob('latest'),
@@ -100,7 +101,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                     if (selected.accelerator.isNotEmpty)
                       AeroBadge(
                         text: 'GPU: ${selected.accelerator}',
-                        color: aero.accentPrimary,
+                        color: aero.accentAzure,
                         mono: true,
                       ),
                     if (selected.runtimeName.isNotEmpty)
@@ -122,34 +123,55 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                       const AeroBadge(text: 'Runtime Disconnected'),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 9),
                 if (selected.totalChunks > 0)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: VfdSignalWell(
-                      padding: const EdgeInsets.all(8),
-                      child: VfdBarMeter(
-                        label: 'RESTORATION CHUNK PROGRESS',
-                        valueText:
-                            '${selected.completedChunks} / ${selected.totalChunks}',
-                        fraction: selected.completedChunks / selected.totalChunks,
-                      ),
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Text(
+                              'Restoration Chunk Progress',
+                              style: aeroUiStyle(
+                                fontSize: 11.4,
+                                fontWeight: FontWeight.w600,
+                                color: aero.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              '${selected.completedChunks} / ${selected.totalChunks}',
+                              style: aeroMonoStyle(
+                                fontSize: 11.4,
+                                fontWeight: FontWeight.w700,
+                                color: aero.accentAzure,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        AeroProgressBar(
+                          value: selected.completedChunks / selected.totalChunks,
+                        ),
+                      ],
                     ),
                   ),
               ],
               VfdSignalWell(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 child: SizedBox(
-                  height: 260,
+                  height: 240,
                   child: SingleChildScrollView(
                     controller: _logScroll,
-                    child: SelectableText(
+                    child: AeroSelectableText(
                       (selected?.log.isNotEmpty ?? false)
                           ? selected!.log
                           : 'Waiting for remote Colab kernel output...\n'
                               'Logs stream over HTTPS Range requests while the remote job runs detached inside Python 3.',
                       style: aeroMonoStyle(
-                        fontSize: 11.3,
+                        fontSize: 11.2,
                         height: 1.42,
                         color: const Color(0xFFD2F3FF),
                       ),
@@ -157,14 +179,14 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 7,
+                runSpacing: 7,
                 children: <Widget>[
                   AeroGelButton(
                     label: 'Copy Log',
-                    icon: Icons.copy_rounded,
+                    glyph: AeroGlyph.copy,
                     compact: true,
                     onPressed: selected == null
                         ? null
@@ -179,7 +201,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                   if (selected != null && selected.isActive)
                     AeroGelButton(
                       label: 'Detach Monitor',
-                      icon: Icons.link_off_rounded,
+                      glyph: AeroGlyph.unlink,
                       compact: true,
                       onPressed: () => ref
                           .read(jobsProvider.notifier)
@@ -190,7 +212,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                       !selected.disconnected)
                     AeroGelButton(
                       label: 'Stop Runtime',
-                      icon: Icons.stop_circle_rounded,
+                      glyph: AeroGlyph.power,
                       variant: AeroButtonVariant.danger,
                       compact: true,
                       onPressed: () => ref
@@ -202,7 +224,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                       if (File(outPath).existsSync())
                         AeroGelButton(
                           label: 'Share Output',
-                          icon: Icons.share_rounded,
+                          glyph: AeroGlyph.share,
                           variant: AeroButtonVariant.aqua,
                           compact: true,
                           onPressed: () =>
@@ -213,18 +235,18 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // 2. Session Jobs & Saved Detached Records
         LayoutBuilder(
           builder: (context, box) {
             final sessionCard = AeroGlassPanel(
-              title: 'Active Session Jobs (${jobsState.jobs.length})',
-              icon: Icons.list_alt_rounded,
+              title: 'Session Jobs (${jobsState.jobs.length})',
+              glyph: AeroGlyph.console,
               child: jobsState.jobs.isEmpty
                   ? Text(
                       'No jobs launched in this session yet.',
-                      style: TextStyle(color: aero.textMuted, fontSize: 12.5),
+                      style: aeroUiStyle(color: aero.textMuted, fontSize: 12.2),
                     )
                   : Column(
                       children: jobsState.jobs.map((j) {
@@ -236,15 +258,15 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                 .read(jobsProvider.notifier)
                                 .selectJob(j.jobId),
                             child: Container(
-                              padding: const EdgeInsets.all(10),
+                              padding: const EdgeInsets.all(9),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                                 color: isSel
-                                    ? aero.accentPrimary.withValues(alpha: 0.22)
+                                    ? aero.selectionFill
                                     : aero.inputFill,
                                 border: Border.all(
                                   color: isSel
-                                      ? aero.accentAqua
+                                      ? aero.selectionBorder
                                       : aero.inputBorder,
                                 ),
                               ),
@@ -268,8 +290,8 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                           j.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
+                                          style: aeroUiStyle(
+                                            fontSize: 12.2,
                                             fontWeight: FontWeight.w600,
                                             color: aero.textPrimary,
                                           ),
@@ -277,7 +299,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                         Text(
                                           '${j.jobId} · ${j.accelerator.isEmpty ? j.storageMode : j.accelerator}',
                                           style: aeroMonoStyle(
-                                            fontSize: 10.5,
+                                            fontSize: 10.2,
                                             color: aero.textMuted,
                                           ),
                                         ),
@@ -295,11 +317,12 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
             );
 
             final savedCard = AeroGlassPanel(
-              title: 'Detached Job Records (Re-Attach)',
-              icon: Icons.history_rounded,
+              title: 'Detached Job Records',
+              glyph: AeroGlyph.link,
               trailing: AeroGelButton(
                 label: 'Refresh',
-                icon: Icons.refresh_rounded,
+                glyph: AeroGlyph.refresh,
+                variant: AeroButtonVariant.glass,
                 compact: true,
                 onPressed: () =>
                     ref.read(jobsProvider.notifier).refreshSavedRecords(),
@@ -307,16 +330,16 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
               child: jobsState.savedRecords.isEmpty
                   ? Text(
                       'No detached job records saved on device yet.',
-                      style: TextStyle(color: aero.textMuted, fontSize: 12.5),
+                      style: aeroUiStyle(color: aero.textMuted, fontSize: 12.2),
                     )
                   : Column(
                       children: jobsState.savedRecords.take(8).map((r) {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Container(
-                            padding: const EdgeInsets.all(9),
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(4),
                               color: aero.inputFill,
                               border: Border.all(color: aero.inputBorder),
                             ),
@@ -330,7 +353,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                       Text(
                                         r.jobId,
                                         style: aeroMonoStyle(
-                                          fontSize: 11.8,
+                                          fontSize: 11.4,
                                           fontWeight: FontWeight.w600,
                                           color: aero.textPrimary,
                                         ),
@@ -340,14 +363,14 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: aeroMonoStyle(
-                                          fontSize: 10.2,
+                                          fontSize: 10.0,
                                           color: aero.textMuted,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 7),
                                 AeroGelButton(
                                   label: 'Attach',
                                   variant: AeroButtonVariant.aqua,
@@ -368,7 +391,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
               return Column(
                 children: <Widget>[
                   sessionCard,
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   savedCard,
                 ],
               );
@@ -377,41 +400,43 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Expanded(child: sessionCard),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(child: savedCard),
               ],
             );
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // 3. Dry-Run-First Chunk Checkpoint Cleaner (Drive & Local)
         AeroGlassPanel(
           title: 'Chunk Checkpoint Manager (Dry-Run First)',
-          subtitle: 'Inspect or clean MyDrive/upscale/chunks/ (zero GPU) or Local checkpoints',
-          icon: Icons.cleaning_services_rounded,
+          subtitle: 'Inspect or clean MyDrive/upscale/chunks/ (zero GPU) or Local chunks',
+          glyph: AeroGlyph.trash,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AeroSegmentedControl<String>(
                 selected: _cpLocation,
-                segments: const <({String value, String label, IconData? icon})>[
+                segments: const <({String value, String label, AeroGlyph? glyph})>[
                   (
                     value: 'drive',
-                    label: 'Google Drive Checkpoints',
-                    icon: Icons.add_to_drive_rounded,
+                    label: 'Google Drive',
+                    glyph: AeroGlyph.cloud,
                   ),
                   (
                     value: 'local',
-                    label: 'Local Device Checkpoints',
-                    icon: Icons.folder_rounded,
+                    label: 'Local Device',
+                    glyph: AeroGlyph.folder,
                   ),
                 ],
                 onChanged: (loc) {
                   setState(() {
                     _cpLocation = loc;
                     _cpDir = loc == 'drive'
-                        ? (form.workDir.isEmpty ? 'MyDrive/upscale' : form.workDir)
+                        ? (form.workDir.isEmpty
+                            ? 'MyDrive/upscale'
+                            : form.workDir)
                         : (form.localDir.isEmpty
                             ? './colab_api_output'
                             : form.localDir);
@@ -419,27 +444,38 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                 },
               ),
               const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: AeroTextField(
-                      label: 'Workspace Folder',
-                      value: _cpDir,
-                      mono: true,
-                      onChanged: (v) => setState(() => _cpDir = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AeroDropdown<String>(
-                      label: 'Action',
-                      value: _cpAction,
-                      items: checkpointActionOptions,
-                      onChanged: (a) => setState(() => _cpAction = a),
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, box) {
+                  final dirField = AeroTextField(
+                    label: 'Workspace Folder',
+                    value: _cpDir,
+                    mono: true,
+                    onChanged: (v) => setState(() => _cpDir = v),
+                  );
+                  final actDrop = AeroDropdown<String>(
+                    label: 'Action',
+                    value: _cpAction,
+                    items: checkpointActionOptions,
+                    onChanged: (a) => setState(() => _cpAction = a),
+                  );
+                  if (box.maxWidth < 460) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        dirField,
+                        const SizedBox(height: 9),
+                        actDrop,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: <Widget>[
+                      Expanded(flex: 2, child: dirField),
+                      const SizedBox(width: 10),
+                      Expanded(child: actDrop),
+                    ],
+                  );
+                },
               ),
               if (_cpAction == 'delete_one') ...<Widget>[
                 const SizedBox(height: 10),
@@ -454,7 +490,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
               const SizedBox(height: 8),
               AeroDeckSwitch(
                 label: 'Confirm Permanent Deletion',
-                subtitle: 'Keep OFF to preview dry-run matches safely before removing chunk folders',
+                subtitle: 'Keep OFF to preview dry-run matches safely before removing folders',
                 value: _cpConfirmDelete,
                 onChanged: (v) => setState(() => _cpConfirmDelete = v),
               ),
@@ -467,9 +503,9 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                     label: _cpConfirmDelete && _cpAction != 'list'
                         ? 'Execute Permanent Cleanup'
                         : 'Scan / Dry-Run Checkpoints',
-                    icon: _cpConfirmDelete && _cpAction != 'list'
-                        ? Icons.delete_forever_rounded
-                        : Icons.search_rounded,
+                    glyph: _cpConfirmDelete && _cpAction != 'list'
+                        ? AeroGlyph.trash
+                        : AeroGlyph.search,
                     variant: _cpConfirmDelete && _cpAction != 'list'
                         ? AeroButtonVariant.danger
                         : AeroButtonVariant.primary,
@@ -487,9 +523,9 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                 ],
               ),
               if (jobsState.checkpoints.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 VfdSignalWell(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(9),
                   child: Column(
                     children: jobsState.checkpoints.map((e) {
                       return Padding(
@@ -499,7 +535,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                             Text(
                               '[${e.index}] ',
                               style: aeroMonoStyle(
-                                fontSize: 11.5,
+                                fontSize: 11.2,
                                 color: aero.vfdCyan,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -510,7 +546,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: aeroMonoStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 11.2,
                                   color: const Color(0xFFEAF6FF),
                                 ),
                               ),
@@ -518,7 +554,7 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                             Text(
                               '${e.doneChunks}/${e.expectedChunks > 0 ? e.expectedChunks : "?"} · ${e.sizeHuman}  ',
                               style: aeroMonoStyle(
-                                fontSize: 11,
+                                fontSize: 10.6,
                                 color: const Color(0xFF90B2D2),
                               ),
                             ),
@@ -540,10 +576,10 @@ class _JobsCheckpointsScreenState extends ConsumerState<JobsCheckpointsScreen> {
                 const SizedBox(height: 10),
                 VfdSignalWell(
                   padding: const EdgeInsets.all(10),
-                  child: SelectableText(
+                  child: AeroSelectableText(
                     jobsState.checkpointLog,
                     style: aeroMonoStyle(
-                      fontSize: 11,
+                      fontSize: 10.8,
                       color: const Color(0xFFC5E8FF),
                     ),
                   ),

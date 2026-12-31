@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'core/constants/pipeline_constants.dart';
 import 'features/colab/colab_runtimes_screen.dart';
@@ -19,7 +19,8 @@ import 'widgets/aero_toast.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  NativeBridge.instance.syncSystemBars(isDark: true);
+  // Default v3.1.0 theme is Win7 Aero Crystal Glass (light sky-glass chrome)
+  NativeBridge.instance.syncSystemBars(isDark: false);
   runApp(const ProviderScope(child: MvRestoreDeckApp()));
 }
 
@@ -44,15 +45,18 @@ class _MvRestoreDeckAppState extends ConsumerState<MvRestoreDeckApp> {
     if (kIsWeb) return;
     try {
       final appLinks = AppLinks();
-      _deepLinkSub = appLinks.uriLinkStream.listen((Uri uri) {
-        if (uri.scheme == 'mvrestoredeck' && uri.host == 'oauth-done') {
-          ref.read(toastProvider.notifier).show(
-                'Returned from Google OAuth — syncing Colab credentials...',
-                level: AeroToastLevel.ok,
-              );
-          ref.read(authProvider.notifier).init();
-        }
-      });
+      _deepLinkSub = appLinks.uriLinkStream.listen(
+        (Uri uri) {
+          if (uri.scheme == 'mvrestoredeck' && uri.host == 'oauth-done') {
+            ref.read(toastProvider.notifier).show(
+                  'Returned from Google OAuth — syncing Colab credentials...',
+                  level: AeroToastLevel.ok,
+                );
+            ref.read(authProvider.notifier).init();
+          }
+        },
+        onError: (_) {},
+      );
     } catch (_) {}
   }
 
@@ -79,23 +83,53 @@ class _MvRestoreDeckAppState extends ConsumerState<MvRestoreDeckApp> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(deckSettingsProvider);
-    final theme = buildAeroTheme(settings.themeMode, settings.glassQuality);
+    final aero = AeroThemeData.forSettings(
+      settings.themeMode,
+      settings.glassQuality,
+    );
 
-    return MaterialApp(
-      title: '$appDisplayName v$appVersion',
-      debugShowCheckedModeBanner: false,
-      theme: theme,
-      home: AeroDeckShell(
-        moduleBuilder: (context, module) => switch (module) {
-          StudioModule.restore => const RestoreWorkbenchScreen(),
-          StudioModule.jobs => const JobsCheckpointsScreen(),
-          StudioModule.dvd => const ToolDvdScreen(),
-          StudioModule.source => const ToolSourceScreen(),
-          StudioModule.mv => const ToolMvCleanupScreen(),
-          StudioModule.compare => const ToolCompareScreen(),
-          StudioModule.audio => const ToolAudioStudioScreen(),
-          StudioModule.colab => const ColabRuntimesScreen(),
+    // 100% Pure `WidgetsApp` — ZERO MaterialApp / ZERO Material Design Framework!
+    return AeroThemeScope(
+      data: aero,
+      child: WidgetsApp(
+        title: '$appDisplayName v$appVersion',
+        color: aero.accentAzure,
+        debugShowCheckedModeBanner: false,
+        textStyle: aeroUiStyle(fontSize: 13, color: aero.textPrimary),
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          DefaultWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: const <Locale>[Locale('en', 'US')],
+        pageRouteBuilder: <T>(
+          RouteSettings routeSettings,
+          WidgetBuilder builder,
+        ) {
+          return PageRouteBuilder<T>(
+            settings: routeSettings,
+            pageBuilder: (ctx, _, __) => builder(ctx),
+          );
         },
+        builder: (context, child) {
+          return AeroThemeScope(
+            data: aero,
+            child: DefaultTextStyle(
+              style: aeroUiStyle(fontSize: 13, color: aero.textPrimary),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          );
+        },
+        home: AeroDeckShell(
+          moduleBuilder: (context, module) => switch (module) {
+            StudioModule.restore => const RestoreWorkbenchScreen(),
+            StudioModule.jobs => const JobsCheckpointsScreen(),
+            StudioModule.dvd => const ToolDvdScreen(),
+            StudioModule.source => const ToolSourceScreen(),
+            StudioModule.mv => const ToolMvCleanupScreen(),
+            StudioModule.compare => const ToolCompareScreen(),
+            StudioModule.audio => const ToolAudioStudioScreen(),
+            StudioModule.colab => const ColabRuntimesScreen(),
+          },
+        ),
       ),
     );
   }

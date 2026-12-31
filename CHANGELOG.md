@@ -2,6 +2,21 @@
 
 All notable changes to **MV Restore Deck / Video Restoration Pipeline** are documented in this file.
 
+## [3.1.0] — True Windows 7 Aero Glass / Frutiger Aero (Zero Material Framework) & Full VIDEO_TS Folder Import
+
+### Changed & Fixed
+- **100% Pure `package:flutter/widgets.dart` UI Engine (ZERO Material Design Framework):**
+  - Removed `material_ui`, `cupertino_ui`, and `uses-material-design` completely from `pubspec.yaml` and replaced `MaterialApp`/`Scaffold`/`Drawer`/`TextField`/`DropdownButton`/`Dialog`/`showModalBottomSheet`/Material Icons with a bespoke pure-widgets engine (`WidgetsApp`, `AeroThemeScope`, `EditableText`, `OverlayEntry`, custom `PageRouteBuilder` windows/drawers/sheets, and custom-painted glossy 2000s Frutiger Aero vector icons in `lib/widgets/aero_icons.dart`).
+- **Authentic Windows 7 DWM Aero Glass & Vista Ultimate Smoked Aero Visual Overhaul:**
+  - Rewrote `assets/shaders/aero_aurora.frag` & `AeroAmbientCanvas` with vivid Windows 7 Harmony sky/aqua/meadow silk aurora ribbons and 3D translucent water-glass spheres so frosted glass frames visibly refract bright color and light.
+  - Rebuilt `AeroGlassPanel` as true Windows 7 DWM Aero Glass window chrome: low-opacity crystal `BackdropFilter` bezel wrapping recessed client panes on all 4 sides, iconic ~32° diagonal Aero glass reflection glare streaks, double-stroke outer dark hairline + inner bright white specular rim, and radiant white DWM caption halos.
+  - Rebuilt mobile navigation as an authentic translucent **Windows 7 Aero Glass Superbar** taskbar with glossy glass taskbar tiles and a glowing 3D **Frutiger Aero Start Orb** for Deck Settings.
+  - Made **Win7 Aero Glass (Crystal)** the default theme alongside **Vista Smoked Aero** (Dark), fixed theme/segment transition flicker, and eliminated truncated labels on mobile screens.
+- **Full `VIDEO_TS` Folder Import (Desktop, Android 11+ SAF & Google Drive):**
+  - Added `Import VIDEO_TS Folder` (`FilePicker.pickDirectory()`) alongside `Pick .ISO / .VOB File` in Tool 0 (DVD Ripper), with automatic detection of direct `VIDEO_TS/` directories, parent DVD folders containing `VIDEO_TS/`, and `VIDEO_TS.IFO` paths plus live `.IFO`/`.BUP`/`.VOB` file count & size verification.
+  - Added native Android Storage Access Framework (`DocumentsContract`) directory staging in `MainActivity.kt` so picking a `VIDEO_TS` folder works cleanly under Android 11–16 Scoped Storage.
+  - Upgraded `JobOrchestrator`, `DriveRestClient`, `DriveFileBrowserDialog`, desktop drag-and-drop, and the remote Colab driver so local `VIDEO_TS` folders recursively upload to `/content/api_work/VIDEO_TS/`, Google Drive `VIDEO_TS` folders (and nested DVD root folders) can be browsed/selected or uploaded directly from Tool 0, and dropped `VIDEO_TS` folders route automatically into Tool 0.
+
 ## [3.0.0] — Native Flutter (Dart) Rebase & 2000s-Modern Frutiger Aero Mastering Deck
 
 ### Added
